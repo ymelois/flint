@@ -33,11 +33,23 @@ impl Decode for u8 {
     }
 }
 
+impl Decode for i8 {
+    fn decode<R: io::Read>(reader: &mut R) -> Result<Self, DecodeError> {
+        u8::decode(reader).map(u8::cast_signed)
+    }
+}
+
 impl Decode for u16 {
     fn decode<R: io::Read>(reader: &mut R) -> Result<Self, DecodeError> {
         let mut bytes = [0; 2];
         reader.read_exact(&mut bytes)?;
         Ok(u16::from_be_bytes(bytes))
+    }
+}
+
+impl Decode for i16 {
+    fn decode<R: io::Read>(reader: &mut R) -> Result<Self, DecodeError> {
+        u16::decode(reader).map(u16::cast_signed)
     }
 }
 

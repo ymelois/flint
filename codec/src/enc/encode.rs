@@ -66,6 +66,15 @@ impl Encode for u8 {
     }
 }
 
+impl Encode for i8 {
+    fn encode<W: io::Write>(
+        &self,
+        writer: &mut W,
+    ) -> Result<usize, EncodeError> {
+        u8::encode(&self.cast_unsigned(), writer)
+    }
+}
+
 impl Encode for u16 {
     fn encode<W: io::Write>(
         &self,
@@ -74,6 +83,15 @@ impl Encode for u16 {
         let bytes = self.to_be_bytes();
         writer.write_all(&bytes)?;
         Ok(2)
+    }
+}
+
+impl Encode for i16 {
+    fn encode<W: io::Write>(
+        &self,
+        writer: &mut W,
+    ) -> Result<usize, EncodeError> {
+        u16::encode(&self.cast_unsigned(), writer)
     }
 }
 

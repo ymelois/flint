@@ -16,6 +16,7 @@ pub enum DecodeError {
         message: String,
     },
     UnexpectedEnd,
+    Timeout,
     InvalidUtf8(str::Utf8Error),
     InvalidVarInt,
     InvalidVarLong,
@@ -31,6 +32,28 @@ impl DecodeError {
         DecodeError::Context {
             context: context.into(),
             error: Box::new(self),
+        }
+    }
+
+    #[must_use]
+    pub fn is_unexpected_end(&self) -> bool {
+        match self {
+            DecodeError::Context {
+                error, ..
+            } => error.is_unexpected_end(),
+            DecodeError::UnexpectedEnd => true,
+            _ => false,
+        }
+    }
+
+    #[must_use]
+    pub fn is_timeout(&self) -> bool {
+        match self {
+            DecodeError::Context {
+                error, ..
+            } => error.is_timeout(),
+            DecodeError::Timeout => true,
+            _ => false,
         }
     }
 }
@@ -49,6 +72,7 @@ impl fmt::Display for DecodeError {
                 message,
             } => write!(f, "Custom error: {message}"),
             DecodeError::UnexpectedEnd => write!(f, "Unexpected end of file"),
+            DecodeError::Timeout => write!(f, "Timeout"),
             DecodeError::InvalidUtf8(err) => write!(f, "Invalid UTF-8 sequence: {err}"),
             DecodeError::InvalidVarInt => write!(f, "Invalid VarInt"),
             DecodeError::InvalidVarLong => write!(f, "Invalid VarLong"),
@@ -63,6 +87,7 @@ impl From<io::Error> for DecodeError {
     fn from(err: io::Error) -> Self {
         match err.kind() {
             io::ErrorKind::UnexpectedEof => DecodeError::UnexpectedEnd,
+            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => DecodeError::Timeout,
             _ => unreachable!("Unexpected error kind: {:?}", err.kind()),
         }
     }
