@@ -1,6 +1,7 @@
 use codec::dec::Decode;
+use codec::enc::Encode;
 
-#[derive(Debug, Decode)]
+#[derive(Debug, Decode, Encode)]
 pub struct Handshake {
     #[codec(varint)]
     pub protocol_version: i32,
@@ -9,7 +10,7 @@ pub struct Handshake {
     pub intent: Intent,
 }
 
-#[derive(Debug, Decode, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Decode, Encode, Clone, Copy, PartialEq, Eq)]
 #[codec(varint)]
 pub enum Intent {
     Status = 1,

@@ -1,5 +1,6 @@
 mod state;
 
+use alloc::sync::Arc;
 use core::time::Duration;
 use std::net::TcpStream;
 
@@ -16,6 +17,8 @@ use crate::error::{
 pub struct Connection {
     client: TcpStream,
     server: TcpStream,
+    server_host: Arc<str>,
+    server_port: u16,
     state: ConnectionState,
 }
 
@@ -23,9 +26,14 @@ impl Connection {
     pub fn new(
         client: &TcpStream,
         server: &TcpStream,
+        server_host: &str,
+        server_port: u16,
     ) -> Result<Self, Error> {
         let client = client.try_clone().map_err(Error::TcpStreamClone)?;
         let server = server.try_clone().map_err(Error::TcpStreamClone)?;
+
+        _ = client.set_nodelay(true);
+        _ = server.set_nodelay(true);
 
         let timeout = Duration::from_millis(200);
 
@@ -39,6 +47,8 @@ impl Connection {
         Ok(Self {
             client,
             server,
+            server_host: Arc::from(server_host),
+            server_port,
             state: ConnectionState::default(),
         })
     }
@@ -50,9 +60,15 @@ impl Connection {
         Ok(Self {
             client,
             server,
+            server_host: Arc::clone(&self.server_host),
+            server_port: self.server_port,
             state: self.state.clone(),
         })
     }
+
+    pub fn server_host(&self) -> &str { &self.server_host }
+
+    pub fn server_port(&self) -> u16 { self.server_port }
 
     pub fn read_client(&mut self) -> Result<Packet, Error> {
         let packet = Packet::read_packet(&mut self.client, self.state.packet_min_compression())

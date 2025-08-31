@@ -46,16 +46,13 @@ fn main() {
 
     let args = Cli::parse();
 
-    let proxy_addr = format!(
-        "{proxy_host}:{proxy_port}",
-        proxy_host = "0.0.0.0",
-        proxy_port = args.proxy_port
-    );
-    let server_addr = format!(
-        "{server_host}:{server_port}",
-        server_host = args.server_host,
-        server_port = args.server_port
-    );
+    let proxy_host = "0.0.0.0";
+    let proxy_port = args.proxy_port;
+    let proxy_addr = format!("{proxy_host}:{proxy_port}");
+
+    let server_host = args.server_host;
+    let server_port = args.server_port;
+    let server_addr = format!("{server_host}:{server_port}");
 
     let listener = TcpListener::bind(proxy_addr).expect("Failed to bind to proxy address");
 
@@ -80,23 +77,23 @@ fn main() {
             }
         };
 
+        let connection = match Connection::new(&client, &server, &server_host, server_port) {
+            Ok(connection) => connection,
+            Err(err) => {
+                error!("Failed to create connection: {err}");
+                continue;
+            }
+        };
+
         thread::spawn(move || {
-            if let Err(err) = handle_connection(&client, &server) {
+            if let Err(err) = handle_connection(connection) {
                 error!("Failed to handle connection: {err}");
             }
         });
     }
 }
 
-fn handle_connection(
-    client: &TcpStream,
-    server: &TcpStream,
-) -> Result<(), Error> {
-    _ = client.set_nodelay(true);
-    _ = server.set_nodelay(true);
-
-    let connection = Connection::new(client, server)?;
-
+fn handle_connection(connection: Connection) -> Result<(), Error> {
     let mut clientbound_connection = connection.try_clone()?;
     let mut serverbound_connection = connection;
 

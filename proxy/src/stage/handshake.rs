@@ -1,4 +1,5 @@
 use codec::dec::Decode as _;
+use codec::enc::Encode as _;
 use data::model::handshake::{
     Handshake,
     Intent,
@@ -22,11 +23,18 @@ pub fn relay_serverbound_packet(
     match packet.id {
         // 0x00 intention
         0x00 => {
-            connection.write_server(packet)?;
             trace!("Serverbound (0x00 intention): {packet:?}");
-
-            let handshake = Handshake::decode(&mut packet.data.as_ref())?;
+            let mut handshake = Handshake::decode(&mut packet.data.as_ref())?;
             debug!("{handshake:?}");
+
+            handshake.server_address = String::from(connection.server_host());
+            handshake.server_port = connection.server_port();
+
+            let mut data_buf = Vec::new();
+            handshake.encode(&mut data_buf)?;
+
+            let packet = Packet::new(packet.id, &data_buf);
+            connection.write_server(&packet)?;
 
             match handshake.intent {
                 Intent::Status => {
