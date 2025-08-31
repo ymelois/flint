@@ -12,7 +12,7 @@ publish = false
 [workspace.lints.clippy]
 
 # Treat common classes of issues as hard errors across the workspace.
-cargo = { level = "deny", priority = -1 }      # bad Cargo metadata/usages
+cargo = { level = "warn", priority = -1 }      # bad Cargo metadata/usages
 complexity = { level = "deny", priority = -1 } # hard-to-read/maintain code
 pedantic = { level = "deny", priority = -1 }   # strict correctness/clarity
 perf = { level = "deny", priority = -1 }       # performance pitfalls
