@@ -1,7 +1,8 @@
 use codec::dec::Decode as _;
+use codec::enc::Encode as _;
 use data::model::login::{
-    Hello,
-    LoginCompression,
+    clientbound,
+    serverbound,
 };
 use data::packet::Packet;
 use log::{
@@ -28,8 +29,25 @@ pub fn relay_clientbound_packet(
         }
         // 0x01 hello
         0x01 => {
-            connection.write_client(packet)?;
             trace!("Clientbound (0x01 hello): {packet:?}");
+
+            // Proxy-ing encrypted packets is not feasible
+            // We send a login_disconnect packet instead
+
+            let login_disconnect = clientbound::LoginDisconnect {
+                reason: json::object! {
+                    text: "server.properties online-mode should be set to false",
+                    color: "red",
+                },
+            };
+
+            let mut data_buf = Vec::new();
+            login_disconnect.encode(&mut data_buf)?;
+
+            let packet = Packet::new(0x00, &data_buf);
+            connection.write_client(&packet)?;
+
+            connection.set_stage(ConnectionStage::End);
         }
         // 0x02 login_finished
         0x02 => {
@@ -41,7 +59,8 @@ pub fn relay_clientbound_packet(
             connection.write_client(packet)?;
             trace!("Clientbound (0x03 login_compression): {packet:?}");
 
-            let login_compression = LoginCompression::decode(&mut packet.data.as_ref())?;
+            let login_compression =
+                clientbound::LoginCompression::decode(&mut packet.data.as_ref())?;
 
             connection.set_packet_min_compression(login_compression.size);
         }
@@ -71,15 +90,14 @@ pub fn relay_serverbound_packet(
             connection.write_server(packet)?;
             trace!("Serverbound (0x00 hello): {packet:?}");
 
-            let hello = Hello::decode(&mut packet.data.as_ref())?;
+            let hello = serverbound::Hello::decode(&mut packet.data.as_ref())?;
             debug!("{hello:?}");
         }
         // 0x01 key
         0x01 => {
-            connection.write_server(packet)?;
             trace!("Serverbound (0x01 key): {packet:?}");
 
-            // TODO: implement encrypted packets
+            // TODO: implement client-side packet encryption
             connection.set_stage(ConnectionStage::End);
         }
         // 0x02 custom_query_answer
