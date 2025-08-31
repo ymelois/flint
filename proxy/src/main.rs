@@ -3,7 +3,6 @@ extern crate alloc;
 mod connection;
 mod error;
 mod stage;
-mod utils;
 
 use std::net::{
     TcpListener,
