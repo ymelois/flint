@@ -3,8 +3,20 @@ name: Rust CI
 on:
   push:
     branches: [main]
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "rustfmt.toml"
+      - ".github/workflows/rust.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "rustfmt.toml"
+      - ".github/workflows/rust.yml"
   workflow_dispatch:
 
 jobs:
