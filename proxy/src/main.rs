@@ -1,33 +1,40 @@
 extern crate alloc;
 
-mod connection;
-mod error;
 mod stage;
+mod state;
 
+use alloc::sync::Arc;
+use core::time::Duration;
 use std::net::{
     TcpListener,
     TcpStream,
 };
 use std::thread;
 
+use anyhow::{
+    Error,
+    Result,
+    anyhow,
+};
 use clap::Parser;
+use framed_transport::FramedStream;
+use framed_transport::error::TransportError;
 use log::{
     error,
     info,
     trace,
 };
 
-use crate::connection::{
-    Connection,
-    ConnectionStage,
-};
-use crate::error::Error;
 use crate::stage::{
     configuration,
     handshake,
     login,
     play,
     status,
+};
+use crate::state::{
+    ConnectionStage,
+    SharedConnectionState,
 };
 
 #[derive(Parser, Debug)]
@@ -56,6 +63,10 @@ fn main() {
 
     let listener = TcpListener::bind(proxy_addr).expect("Failed to bind to proxy address");
 
+    // Single RSA key pair used for client login encryption across connections.
+    let rsa =
+        Arc::new(key_exchange::KeyExchange::generate().expect("Failed to generate RSA keypair"));
+
     for client in listener.incoming() {
         let client = match client {
             Ok(client) => client,
@@ -77,70 +88,109 @@ fn main() {
             }
         };
 
-        let connection = match Connection::new(&client, &server, &server_host, server_port) {
-            Ok(connection) => connection,
+        if let Err(err) = client.set_nodelay(true) {
+            error!("Failed to set client nodelay: {err}");
+            continue;
+        }
+        if let Err(err) = server.set_nodelay(true) {
+            error!("Failed to set server nodelay: {err}");
+            continue;
+        }
+
+        if let Err(err) = client.set_read_timeout(Some(Duration::from_millis(200))) {
+            error!("Failed to set client read timeout: {err}");
+            continue;
+        }
+        if let Err(err) = server.set_read_timeout(Some(Duration::from_millis(200))) {
+            error!("Failed to set server read timeout: {err}");
+            continue;
+        }
+
+        let client_stream = match FramedStream::new(client) {
+            Ok(client_read) => client_read,
             Err(err) => {
-                error!("Failed to create connection: {err}");
+                error!("Failed to create client stream: {err}");
+                continue;
+            }
+        };
+        let server_stream = match FramedStream::new(server) {
+            Ok(server_read) => server_read,
+            Err(err) => {
+                error!("Failed to create server stream: {err}");
                 continue;
             }
         };
 
+        let mut clientbound_client_stream = client_stream.clone();
+        let mut clientbound_server_stream = server_stream.clone();
+
+        let mut serverbound_client_stream = client_stream;
+        let mut serverbound_server_stream = server_stream;
+
+        let connection_state =
+            SharedConnectionState::new(server_host.clone(), server_port, Arc::clone(&rsa));
+
+        let clientbound_state = connection_state.clone();
+        let serverbound_state = connection_state;
+
         thread::spawn(move || {
-            if let Err(err) = handle_connection(connection) {
-                error!("Failed to handle connection: {err}");
+            if let Err(err) = relay_clientbound_packets(
+                &mut clientbound_client_stream,
+                &mut clientbound_server_stream,
+                &clientbound_state,
+            ) {
+                error!("Failed to relay clientbound packets: {err}");
+                clientbound_state.set_stage(ConnectionStage::End);
+            }
+        });
+
+        thread::spawn(move || {
+            if let Err(err) = relay_serverbound_packets(
+                &mut serverbound_client_stream,
+                &mut serverbound_server_stream,
+                &serverbound_state,
+            ) {
+                error!("Failed to relay serverbound packets: {err}");
+                serverbound_state.set_stage(ConnectionStage::End);
             }
         });
     }
 }
 
-fn handle_connection(connection: Connection) -> Result<(), Error> {
-    let mut clientbound_connection = connection.try_clone()?;
-    let mut serverbound_connection = connection;
-
-    let clientbound_relay = thread::spawn(move || {
-        relay_clientbound_packets(&mut clientbound_connection)
-            .inspect_err(|_| clientbound_connection.set_stage(ConnectionStage::End))
-    });
-    let serverbound_relay = thread::spawn(move || {
-        relay_serverbound_packets(&mut serverbound_connection)
-            .inspect_err(|_| serverbound_connection.set_stage(ConnectionStage::End))
-    });
-
-    clientbound_relay.join().map_err(|_| Error::ThreadJoin)??;
-    serverbound_relay.join().map_err(|_| Error::ThreadJoin)??;
-
-    Ok(())
-}
-
-fn relay_clientbound_packets(connection: &mut Connection) -> Result<(), Error> {
-    while connection.stage() != ConnectionStage::End {
-        let packet = match connection.read_server() {
+fn relay_clientbound_packets(
+    client_stream: &mut FramedStream,
+    server_stream: &mut FramedStream,
+    state: &SharedConnectionState,
+) -> Result<(), Error> {
+    while !matches!(state.stage(), ConnectionStage::End) {
+        let packet = match server_stream.read_packet() {
             Ok(packet) => packet,
-            Err(err) if err.is_timeout() => {
+            Err(TransportError::Timeout) => {
                 trace!("Timeout while reading clientbound packet");
                 continue;
             }
-            // Handle false negative errors when the connection is ended
-            Err(_) if connection.stage() == ConnectionStage::End => return Ok(()),
-            Err(err) => return Err(err.context("Clientbound")),
+            Err(_) if matches!(state.stage(), ConnectionStage::End) => return Ok(()),
+            Err(err) => return Err(anyhow!("Failed to read clientbound packet: {err}")),
         };
 
-        match connection.stage() {
+        match state.stage() {
             ConnectionStage::Handshake => {
-                // Handshake stage does not send packets to the client
-                return Err(Error::InvalidStage(ConnectionStage::Handshake));
+                return Err(anyhow!("Invalid stage: {:?}", ConnectionStage::Handshake));
             }
             ConnectionStage::Status => {
-                status::relay_clientbound_packet(connection, &packet)?;
+                status::relay_clientbound_packet(client_stream, server_stream, state, &packet)?;
             }
             ConnectionStage::Login => {
-                login::relay_clientbound_packet(connection, &packet)?;
+                login::relay_clientbound_packet(client_stream, server_stream, state, &packet)?;
             }
-            ConnectionStage::Configuration => {
-                configuration::relay_clientbound_packet(connection, &packet)?;
-            }
+            ConnectionStage::Configuration => configuration::relay_clientbound_packet(
+                client_stream,
+                server_stream,
+                state,
+                &packet,
+            )?,
             ConnectionStage::Play => {
-                play::relay_clientbound_packet(connection, &packet)?;
+                play::relay_clientbound_packet(client_stream, server_stream, state, &packet)?;
             }
             ConnectionStage::End => return Ok(()),
         }
@@ -149,34 +199,40 @@ fn relay_clientbound_packets(connection: &mut Connection) -> Result<(), Error> {
     Ok(())
 }
 
-fn relay_serverbound_packets(connection: &mut Connection) -> Result<(), Error> {
-    while connection.stage() != ConnectionStage::End {
-        let packet = match connection.read_client() {
+fn relay_serverbound_packets(
+    client_stream: &mut FramedStream,
+    server_stream: &mut FramedStream,
+    state: &SharedConnectionState,
+) -> Result<(), Error> {
+    while !matches!(state.stage(), ConnectionStage::End) {
+        let packet = match client_stream.read_packet() {
             Ok(packet) => packet,
-            Err(err) if err.is_timeout() => {
+            Err(TransportError::Timeout) => {
                 trace!("Timeout while reading serverbound packet");
                 continue;
             }
-            // Handle false negative errors when the connection is ended
-            Err(_) if connection.stage() == ConnectionStage::End => return Ok(()),
-            Err(err) => return Err(err.context("Serverbound")),
+            Err(_) if matches!(state.stage(), ConnectionStage::End) => return Ok(()),
+            Err(err) => return Err(anyhow!("Failed to read serverbound packet: {err}")),
         };
 
-        match connection.stage() {
+        match state.stage() {
             ConnectionStage::Handshake => {
-                handshake::relay_serverbound_packet(connection, &packet)?;
+                handshake::relay_serverbound_packet(client_stream, server_stream, state, &packet)?;
             }
             ConnectionStage::Status => {
-                status::relay_serverbound_packet(connection, &packet)?;
+                status::relay_serverbound_packet(client_stream, server_stream, state, &packet)?;
             }
             ConnectionStage::Login => {
-                login::relay_serverbound_packet(connection, &packet)?;
+                login::relay_serverbound_packet(client_stream, server_stream, state, &packet)?;
             }
-            ConnectionStage::Configuration => {
-                configuration::relay_serverbound_packet(connection, &packet)?;
-            }
+            ConnectionStage::Configuration => configuration::relay_serverbound_packet(
+                client_stream,
+                server_stream,
+                state,
+                &packet,
+            )?,
             ConnectionStage::Play => {
-                play::relay_serverbound_packet(connection, &packet)?;
+                play::relay_serverbound_packet(client_stream, server_stream, state, &packet)?;
             }
             ConnectionStage::End => return Ok(()),
         }

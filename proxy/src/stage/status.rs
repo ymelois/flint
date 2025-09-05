@@ -1,27 +1,31 @@
-use codec::dec::Decode as _;
-use codec::enc::Encode as _;
-use data::model::status::StatusResponse;
-use data::packet::Packet;
+use anyhow::{
+    Result,
+    anyhow,
+};
+use framed_transport::FramedStream;
 use log::{
     debug,
     trace,
 };
+use packet::Packet;
+use protocol::status::ClientboundStatusResponse;
 
-use crate::connection::{
-    Connection,
+use crate::state::{
     ConnectionStage,
+    SharedConnectionState,
 };
-use crate::error::Error;
 
 pub fn relay_clientbound_packet(
-    connection: &mut Connection,
+    client_stream: &mut FramedStream,
+    _server_stream: &mut FramedStream,
+    state: &SharedConnectionState,
     packet: &Packet,
-) -> Result<(), Error> {
+) -> Result<()> {
     match packet.id {
         // 0x00 status_response
         0x00 => {
             trace!("Clientbound (0x00 status_response): {packet:?}");
-            let mut status_response = StatusResponse::decode(&mut packet.data.as_ref())?;
+            let mut status_response = ClientboundStatusResponse::try_from(packet)?;
             debug!(
                 "StatusResponse {{ response: {} }}",
                 status_response.response
@@ -58,40 +62,39 @@ pub fn relay_clientbound_packet(
                 }
             }
 
-            let mut data_buf = Vec::new();
-            status_response.encode(&mut data_buf)?;
-
-            let packet = Packet::new(packet.id, &data_buf);
-            connection.write_client(&packet)?;
+            let packet = Packet::from(&status_response);
+            client_stream.write_packet(&packet)?;
         }
         // 0x01 pong_response
         0x01 => {
-            connection.write_client(packet)?;
+            client_stream.write_packet(packet)?;
             trace!("Clientbound (0x01 pong_response): {packet:?}");
-            connection.set_stage(ConnectionStage::End);
+            state.set_stage(ConnectionStage::End);
         }
-        _ => return Err(Error::UnknownPacketId(packet.id)),
+        _ => return Err(anyhow!("Unknown packet id: {}", packet.id)),
     }
 
     Ok(())
 }
 
 pub fn relay_serverbound_packet(
-    connection: &mut Connection,
+    _client_stream: &mut FramedStream,
+    server_stream: &mut FramedStream,
+    _state: &SharedConnectionState,
     packet: &Packet,
-) -> Result<(), Error> {
+) -> Result<()> {
     match packet.id {
         // 0x00 status_request
         0x00 => {
-            connection.write_server(packet)?;
             trace!("Serverbound (0x00 status_request): {packet:?}");
+            server_stream.write_packet(packet)?;
         }
         // 0x01 ping_request
         0x01 => {
-            connection.write_server(packet)?;
             trace!("Serverbound (0x01 ping_request): {packet:?}");
+            server_stream.write_packet(packet)?;
         }
-        _ => return Err(Error::UnknownPacketId(packet.id)),
+        _ => return Err(anyhow!("Unknown packet id: {}", packet.id)),
     }
 
     Ok(())

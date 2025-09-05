@@ -1,57 +1,58 @@
-use codec::dec::Decode as _;
-use codec::enc::Encode as _;
-use data::model::handshake::{
-    Handshake,
-    Intent,
+use anyhow::{
+    Result,
+    anyhow,
 };
-use data::packet::Packet;
+use framed_transport::FramedStream;
 use log::{
     debug,
     trace,
 };
-
-use crate::connection::{
-    Connection,
-    ConnectionStage,
+use packet::Packet;
+use protocol::handshake::{
+    Intent,
+    ServerboundHandshake,
 };
-use crate::error::Error;
+
+use crate::state::{
+    ConnectionStage,
+    SharedConnectionState,
+};
 
 pub fn relay_serverbound_packet(
-    connection: &mut Connection,
+    _client_stream: &mut FramedStream,
+    server_stream: &mut FramedStream,
+    state: &SharedConnectionState,
     packet: &Packet,
-) -> Result<(), Error> {
+) -> Result<()> {
     match packet.id {
         // 0x00 intention
         0x00 => {
             trace!("Serverbound (0x00 intention): {packet:?}");
-            let mut handshake = Handshake::decode(&mut packet.data.as_ref())?;
+            let mut handshake = ServerboundHandshake::try_from(packet)?;
             debug!("{handshake:?}");
 
-            handshake.server_address = String::from(connection.server_host());
-            handshake.server_port = connection.server_port();
+            handshake.server_address = String::from(state.server_host().as_ref());
+            handshake.server_port = state.server_port();
 
-            let mut data_buf = Vec::new();
-            handshake.encode(&mut data_buf)?;
-
-            let packet = Packet::new(packet.id, &data_buf);
-            connection.write_server(&packet)?;
+            let packet = Packet::from(&handshake);
+            server_stream.write_packet(&packet)?;
 
             match handshake.intent {
                 Intent::Status => {
-                    connection.set_stage(ConnectionStage::Status);
+                    state.set_stage(ConnectionStage::Status);
                 }
                 Intent::Login => {
-                    connection.set_stage(ConnectionStage::Login);
+                    state.set_stage(ConnectionStage::Login);
                 }
                 Intent::Transfer => {
                     // after a transfer command from the Configuration or Play state, we
                     // should recieve a handshake with
                     // the Transfer intent, and then a login packet
-                    connection.set_stage(ConnectionStage::Login);
+                    state.set_stage(ConnectionStage::Login);
                 }
             }
         }
-        _ => return Err(Error::UnknownPacketId(packet.id)),
+        _ => return Err(anyhow!("Unknown packet id: {}", packet.id)),
     }
 
     Ok(())
