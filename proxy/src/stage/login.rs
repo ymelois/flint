@@ -1,9 +1,9 @@
 use anyhow::{
+    Ok,
     Result,
     anyhow,
 };
 use framed_transport::FramedStream;
-use key_exchange::KeyExchange;
 use log::{
     debug,
     trace,
@@ -17,17 +17,7 @@ use protocol::login::{
     ServerboundHello,
     ServerboundKey,
 };
-use protocol::types::{
-    Property,
-    Uuid,
-};
-use reqwest::StatusCode;
-use sha1::{
-    Digest as _,
-    Sha1,
-};
 
-use crate::stage::wait_packet;
 use crate::state::{
     ConnectionStage,
     SharedConnectionState,
@@ -135,11 +125,11 @@ pub fn relay_serverbound_packet(
             debug!("{hello:?}");
 
             let rsa = state.key_exchange();
-            let verify_token = rsa.generate_verify_token();
+            let verify_token = state.verify_token();
 
             let client_hello = ClientboundHello {
                 server_id: String::new(),
-                public_key: state.key_exchange().public_key_der().to_vec(),
+                public_key: rsa.public_key_der().to_vec(),
                 verify_token: verify_token.to_vec(),
                 should_authenticate: true,
             };
@@ -147,12 +137,12 @@ pub fn relay_serverbound_packet(
 
             client_stream.write_packet(&Packet::from(&client_hello))?;
 
-            let next_packet = wait_packet(client_stream)?;
+            let next_packet = super::wait_packet(client_stream)?;
             let key = ServerboundKey::try_from(&next_packet)?;
             debug!("{key:?}");
 
-            let decrypted_shared_secret: [u8; 16] = decrypt_pkcs1v15(&rsa, &key.shared_secret)?;
-            let decrypted_verify_token: [u8; 4] = decrypt_pkcs1v15(&rsa, &key.verify_token)?;
+            let decrypted_shared_secret: [u8; 16] = rsa.decrypt_pkcs1v15(&key.shared_secret)?;
+            let decrypted_verify_token: [u8; 4] = rsa.decrypt_pkcs1v15(&key.verify_token)?;
 
             if decrypted_verify_token != verify_token {
                 return Err(anyhow!("verify token mismatch"));
@@ -160,16 +150,12 @@ pub fn relay_serverbound_packet(
 
             client_stream.enable_encryption(&decrypted_shared_secret, &decrypted_shared_secret);
 
-            let textures_property = verify_session_and_get_texture_property(
-                &hello.name,
-                &decrypted_shared_secret,
-                state.key_exchange().public_key_der(),
-            )?;
+            let server_id_hash =
+                crate::util::calc_server_id_hash(&decrypted_shared_secret, rsa.public_key_der());
+            let response = crate::util::verify_session(&hello.name, server_id_hash)?;
+            let textures_property = crate::util::property::get_texture_property(response)?;
 
-            let offline_uuid = offline_uuid(hello.name.as_bytes());
-            state.init_player_data(hello.name, hello.uuid, offline_uuid, vec![
-                textures_property,
-            ]);
+            state.init_player_data(hello.name, hello.uuid, vec![textures_property]);
 
             // Forward the original hello to the server last, after client-side
             // encryption has been established.
@@ -201,146 +187,4 @@ pub fn relay_serverbound_packet(
     }
 
     Ok(())
-}
-
-fn decrypt_pkcs1v15<const N: usize>(
-    rsa: &KeyExchange,
-    ciphertext: &[u8],
-) -> Result<[u8; N]> {
-    rsa.decrypt_pkcs1v15(ciphertext)?
-        .try_into()
-        .map_err(|_| anyhow!("length mismatch"))
-}
-
-/// Verify the client with Mojang's session server and return the player's
-/// texture property.
-fn verify_session_and_get_texture_property(
-    username: &str,
-    shared_secret: &[u8; 16],
-    public_key_der: &[u8],
-) -> Result<Property> {
-    let mut hasher = Sha1::new();
-    hasher.update(b"");
-    hasher.update(shared_secret);
-    hasher.update(public_key_der);
-    let hash = hasher.finalize();
-    let server_id_hash = notchian_digest(&hash);
-
-    let url = "https://sessionserver.mojang.com/session/minecraft/hasJoined";
-    let response = reqwest::blocking::get(format!(
-        "{url}?username={username}&serverId={server_id_hash}",
-    ))?;
-    if response.status() != StatusCode::OK {
-        return Err(anyhow!("session server error: {}", response.status()));
-    }
-    let bytes = response.bytes()?;
-    let raw_json = str::from_utf8(&bytes)?;
-    let json = json::parse(raw_json)?;
-
-    let textures_property = Property {
-        name: json["properties"][0]["name"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
-        value: json["properties"][0]["value"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
-        signature: Some(
-            json["properties"][0]["signature"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned(),
-        ),
-    };
-
-    Ok(textures_property)
-}
-
-fn notchian_digest(hash: &[u8]) -> String {
-    let mut hash = hash.to_vec();
-
-    let negative = hash[0] & 0b1000_0000 != 0;
-
-    let mut digest = String::with_capacity(hash.len() + usize::from(negative));
-
-    if negative {
-        digest.push('-');
-        two_complement(&mut hash);
-    }
-
-    digest.extend(
-        hash
-            .into_iter()
-            // split into hex digits
-            .flat_map(|x| [x >> 4, x & 0xF])
-            // skip leading zeros
-            .skip_while(|&x| x == 0)
-            // convert to hex characters
-            .map(|x| char::from_digit(u32::from(x), 16).expect("x is valid hex")),
-    );
-
-    digest
-}
-
-fn two_complement(bytes: &mut [u8]) {
-    let mut carry = true;
-    for byte in bytes.iter_mut().rev() {
-        (*byte, carry) = (!*byte).overflowing_add(u8::from(carry));
-    }
-}
-
-fn offline_uuid(name: &[u8]) -> Uuid {
-    let input = [b"OfflinePlayer:", name].concat();
-
-    let mut bytes: [u8; 16] = md5::compute(input).0;
-
-    bytes[6] = (bytes[6] & 0x0F) | 0x30; // version 3
-    bytes[8] = (bytes[8] & 0x3F) | 0x80; // variant RFC 4122
-
-    Uuid(u128::from_be_bytes(bytes))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn calc_hash(name: &[u8]) -> String {
-        let mut hasher = Sha1::new();
-        hasher.update(name);
-        let hash = hasher.finalize();
-        notchian_digest(&hash)
-    }
-
-    #[test]
-    fn calc_hashes() {
-        assert_eq!(
-            "4ed1f46bbe04bc756bcb17c0c7ce3e4632f06a48",
-            calc_hash(b"Notch")
-        );
-        assert_eq!(
-            "-7c9d5b0044c130109a5d7b5fb5c317c02b4e28c1",
-            calc_hash(b"jeb_")
-        );
-        assert_eq!(
-            "88e16a1019277b15d58faf0541e11910eb756f6",
-            calc_hash(b"simon")
-        );
-    }
-
-    #[test]
-    fn calc_offline_uuid() {
-        assert_eq!(
-            "b50ad385-829d-3141-a216-7e7d7539ba7f",
-            offline_uuid(b"Notch").to_string()
-        );
-        assert_eq!(
-            "a762f560-4fce-3236-812a-b80efff0b62b",
-            offline_uuid(b"jeb_").to_string()
-        );
-        assert_eq!(
-            "cb9d2864-e6f3-3f0e-bd00-04b6b9b3248f",
-            offline_uuid(b"simon").to_string()
-        );
-    }
 }

@@ -1,23 +1,12 @@
+pub mod error;
+
 use rand::rngs::OsRng;
 use rsa::RsaPrivateKey;
+use rsa::pkcs1v15::Pkcs1v15Encrypt;
 use rsa::pkcs8::EncodePublicKey as _;
-use rsa::pkcs8::spki::{
-    self,
-    Document as SpkiDocument,
-};
-use thiserror::Error;
+use rsa::pkcs8::spki::Document as SpkiDocument;
 
-#[derive(Debug, Error)]
-pub enum KeyExchangeError {
-    #[error("rsa error: {0}")]
-    Rsa(#[from] rsa::errors::Error),
-    #[error("spki error: {0}")]
-    Spki(#[from] spki::Error),
-    #[error("verify token mismatch")]
-    TokenMismatch,
-    #[error("invalid shared secret length: {0}")]
-    InvalidSecretLength(usize),
-}
+use crate::error::KeyExchangeError;
 
 #[derive(Debug)]
 pub struct KeyExchange {
@@ -45,24 +34,22 @@ impl KeyExchange {
     #[must_use]
     pub fn public_key_der(&self) -> &[u8] { &self.public_der }
 
-    #[must_use]
-    pub fn generate_verify_token(&self) -> [u8; 4] {
-        let mut token = [0_u8; 4];
-        fastrand::fill(&mut token);
-        token
-    }
-
     /// Decrypts a PKCS#1 v1.5 RSA ciphertext using the private key.
     ///
     /// # Errors
     /// Returns an error if RSA decryption fails.
-    pub fn decrypt_pkcs1v15(
+    pub fn decrypt_pkcs1v15<const N: usize>(
         &self,
         ciphertext: &[u8],
-    ) -> Result<Vec<u8>, KeyExchangeError> {
-        use rsa::pkcs1v15::Pkcs1v15Encrypt;
-        self.private
+    ) -> Result<[u8; N], KeyExchangeError> {
+        let plaintext = self
+            .private
             .decrypt(Pkcs1v15Encrypt, ciphertext)
-            .map_err(KeyExchangeError::from)
+            .map_err(KeyExchangeError::from)?;
+
+        // try converting the plaintext to a fixed-size array
+        plaintext
+            .try_into()
+            .map_err(|_| KeyExchangeError::InvalidLength)
     }
 }

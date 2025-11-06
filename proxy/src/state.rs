@@ -18,6 +18,7 @@ struct ConnectionState {
     server_port: u16,
     stage: ConnectionStage,
     key_exchange: Arc<KeyExchange>,
+    verify_token: [u8; 4],
     player_data: Option<PlayerData>,
 }
 
@@ -51,6 +52,7 @@ impl SharedConnectionState {
                 server_port,
                 stage: ConnectionStage::Handshake,
                 key_exchange,
+                verify_token: crate::util::generate_verify_token(),
                 player_data: None,
             })),
         }
@@ -71,16 +73,19 @@ impl SharedConnectionState {
 
     pub fn key_exchange(&self) -> Arc<KeyExchange> { Arc::clone(&self.state.read().key_exchange) }
 
+    pub fn verify_token(&self) -> [u8; 4] { self.state.read().verify_token }
+
     pub fn init_player_data(
         &self,
         name: String,
-        online_uuid: Uuid,
-        offline_uuid: Uuid,
+        uuid: Uuid,
         properties: Vec<Property>,
     ) {
+        let offline_uuid = crate::util::calc_offline_uuid(&name);
+
         self.state.write().player_data = Some(PlayerData {
             _name: name,
-            online_uuid,
+            online_uuid: uuid,
             offline_uuid,
             properties,
         });

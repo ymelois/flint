@@ -2,6 +2,7 @@ extern crate alloc;
 
 mod stage;
 mod state;
+mod util;
 
 use alloc::sync::Arc;
 use core::time::Duration;
@@ -64,8 +65,8 @@ fn main() {
     let listener = TcpListener::bind(proxy_addr).expect("Failed to bind to proxy address");
 
     // Single RSA key pair used for client login encryption across connections.
-    let rsa =
-        Arc::new(key_exchange::KeyExchange::generate().expect("Failed to generate RSA keypair"));
+    let rsa = key_exchange::KeyExchange::generate().expect("Failed to generate RSA keypair");
+    let rsa = Arc::new(rsa);
 
     for client in listener.incoming() {
         let client = match client {
