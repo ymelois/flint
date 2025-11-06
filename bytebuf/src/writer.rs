@@ -462,3 +462,12 @@ impl ByteBufWrite for json::JsonValue {
         self.dump().write(writer);
     }
 }
+
+impl ByteBufWrite for uuid::Uuid {
+    fn write(
+        &self,
+        writer: &mut ByteBufWriter,
+    ) {
+        writer.write_u128(self.as_u128());
+    }
+}

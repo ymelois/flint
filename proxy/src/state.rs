@@ -2,10 +2,8 @@ use alloc::sync::Arc;
 
 use key_exchange::KeyExchange;
 use parking_lot::RwLock;
-use protocol::types::{
-    Property,
-    Uuid,
-};
+use protocol::types::Property;
+use uuid::Uuid;
 
 #[derive(Debug)]
 pub struct SharedConnectionState {

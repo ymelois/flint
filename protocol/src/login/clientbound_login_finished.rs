@@ -7,11 +7,9 @@ use bytebuf::{
 };
 use packet::Packet;
 use packet::error::PacketError;
+use uuid::Uuid;
 
-use crate::types::{
-    Property,
-    Uuid,
-};
+use crate::types::Property;
 
 #[derive(Debug)]
 pub struct ClientboundLoginFinished {

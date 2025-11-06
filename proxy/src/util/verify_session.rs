@@ -2,11 +2,23 @@ use anyhow::{
     Result,
     anyhow,
 };
+use protocol::types::Property;
+use serde_derive::Deserialize;
+use uuid::Uuid;
+
+#[derive(Debug, Deserialize)]
+pub struct Payload {
+    #[serde(rename = "id")]
+    _id: Uuid,
+    #[serde(rename = "name")]
+    _name: String,
+    pub properties: Vec<Property>,
+}
 
 pub fn verify_session<U, S>(
     username: U,
     server_id_hash: S,
-) -> Result<reqwest::blocking::Response>
+) -> Result<Payload>
 where
     U: AsRef<str>,
     S: AsRef<str>,
@@ -23,5 +35,7 @@ where
         return Err(anyhow!("session server error: {}", response.status()));
     }
 
-    Ok(response)
+    let payload: Payload = response.json()?;
+
+    Ok(payload)
 }

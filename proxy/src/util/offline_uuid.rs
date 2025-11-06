@@ -1,4 +1,4 @@
-use protocol::types::Uuid;
+use uuid::Uuid;
 
 pub fn calc_offline_uuid<T: AsRef<[u8]>>(name: T) -> Uuid {
     let input = [b"OfflinePlayer:", name.as_ref()].concat();
@@ -8,7 +8,7 @@ pub fn calc_offline_uuid<T: AsRef<[u8]>>(name: T) -> Uuid {
     bytes[6] = (bytes[6] & 0x0F) | 0x30; // version 3
     bytes[8] = (bytes[8] & 0x3F) | 0x80; // variant RFC 4122
 
-    Uuid(u128::from_be_bytes(bytes))
+    Uuid::from_bytes(bytes)
 }
 
 #[cfg(test)]

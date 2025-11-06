@@ -8,6 +8,7 @@ use bytebuf::{
     ByteBufWriter,
 };
 
+#[cfg_attr(feature = "serde", derive(serde_derive::Deserialize))]
 #[derive(Debug, Clone)]
 pub struct Property {
     pub name: String,

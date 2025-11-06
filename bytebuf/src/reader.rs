@@ -467,3 +467,9 @@ impl ByteBufRead for json::JsonValue {
         Ok(json)
     }
 }
+
+impl ByteBufRead for uuid::Uuid {
+    fn read(reader: &mut ByteBufReader<'_>) -> Result<Self, BufError> {
+        reader.read_u128().map(Self::from_u128)
+    }
+}

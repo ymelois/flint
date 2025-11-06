@@ -7,8 +7,7 @@ use bytebuf::{
 };
 use packet::Packet;
 use packet::error::PacketError;
-
-use crate::types::Uuid;
+use uuid::Uuid;
 
 #[derive(Debug)]
 pub struct ServerboundHello {

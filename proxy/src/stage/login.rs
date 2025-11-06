@@ -152,10 +152,9 @@ pub fn relay_serverbound_packet(
 
             let server_id_hash =
                 crate::util::calc_server_id_hash(&decrypted_shared_secret, rsa.public_key_der());
-            let response = crate::util::verify_session(&hello.name, server_id_hash)?;
-            let textures_property = crate::util::property::get_texture_property(response)?;
+            let payload = crate::util::verify_session(&hello.name, server_id_hash)?;
 
-            state.init_player_data(hello.name, hello.uuid, vec![textures_property]);
+            state.init_player_data(hello.name, hello.uuid, payload.properties);
 
             // Forward the original hello to the server last, after client-side
             // encryption has been established.

@@ -12,6 +12,9 @@ bytebuf = { workspace = true, features = ["alloc"] }
 packet.workspace = true
 
 json = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_derive = { workspace = true, optional = true }
+uuid.workspace = true
 
 [lints]
 workspace = true
@@ -19,5 +22,6 @@ workspace = true
 [features]
 default = []
 json = ["std", "bytebuf/json", "dep:json"]
+serde = ["dep:serde", "dep:serde_derive"]
 
-std = ["bytebuf/std", "packet/std"]
+std = ["bytebuf/std", "packet/std", "serde?/std"]

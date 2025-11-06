@@ -11,7 +11,7 @@ publish.workspace = true
 [dependencies]
 framed-transport.workspace = true
 packet = { workspace = true, features = ["std"] }
-protocol = { workspace = true, features = ["std", "json"] }
+protocol = { workspace = true, features = ["std", "json", "serde"] }
 key-exchange.workspace = true
 
 anyhow = { workspace = true, features = ["std"] }
@@ -21,9 +21,12 @@ json.workspace = true
 log.workspace = true
 md5.workspace = true
 parking_lot.workspace = true
-reqwest = { workspace = true, features = ["blocking"] }
+reqwest = { workspace = true, features = ["blocking", "json"] }
 fastrand.workspace = true
+serde = { workspace = true, features = ["std"] }
+serde_derive.workspace = true
 sha1.workspace = true
+uuid = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true
