@@ -281,6 +281,21 @@ impl<'buf> ByteBufReader<'buf> {
         Err(BufError::Malformed)
     }
 
+    /// Reads a length value from the buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the buffer is empty or if the length is malformed.
+    #[inline]
+    pub fn read_len(&mut self) -> Result<usize> {
+        let value = self.read_varint()?;
+        if value < 0 {
+            Err(BufError::NegativeLength)
+        } else {
+            Ok(value.cast_unsigned() as usize)
+        }
+    }
+
     /// Reads a value from the buffer.
     ///
     /// # Errors
@@ -369,12 +384,7 @@ where
 
 impl<const N: usize> ByteBufRead for [u8; N] {
     fn read(reader: &mut ByteBufReader<'_>) -> Result<Self> {
-        let len = reader.read_varint()?;
-        let len = if len < 0 {
-            return Err(BufError::NegativeLength);
-        } else {
-            len.cast_unsigned() as usize
-        };
+        let len = reader.read_len()?;
 
         if len != N {
             return Err(BufError::UnexpectedLength(len));
@@ -395,12 +405,7 @@ where
     fn read(reader: &mut ByteBufReader<'_>) -> Result<Self> {
         use core::any::TypeId;
 
-        let len = reader.read_varint()?;
-        let len = if len < 0 {
-            return Err(BufError::NegativeLength);
-        } else {
-            len.cast_unsigned() as usize
-        };
+        let len = reader.read_len()?;
 
         if TypeId::of::<T>() == TypeId::of::<u8>() {
             let mut bytes = vec![0; len];
@@ -432,12 +437,7 @@ where
 #[cfg(feature = "alloc")]
 impl ByteBufRead for String {
     fn read(reader: &mut ByteBufReader<'_>) -> Result<Self> {
-        let len = reader.read_varint()?;
-        let len = if len < 0 {
-            return Err(BufError::NegativeLength);
-        } else {
-            len.cast_unsigned() as usize
-        };
+        let len = reader.read_len()?;
 
         let mut bytes = vec![0; len];
         reader.read_exact(&mut bytes)?;
@@ -451,12 +451,7 @@ impl ByteBufRead for String {
 #[cfg(feature = "json")]
 impl ByteBufRead for json::JsonValue {
     fn read(reader: &mut ByteBufReader<'_>) -> Result<Self> {
-        let len = reader.read_varint()?;
-        let len = if len < 0 {
-            return Err(BufError::NegativeLength);
-        } else {
-            len.cast_unsigned() as usize
-        };
+        let len = reader.read_len()?;
 
         let mut bytes = vec![0; len];
         reader.read_exact(&mut bytes)?;
