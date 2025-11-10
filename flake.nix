@@ -2,7 +2,7 @@
   description = "minecraft-rs development environment";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs?ref=nixpkgs-unstable";
     fenix = {
       url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -39,24 +39,19 @@
         );
     in
     {
-      formatter = forAllSystems supportedSystems (pkgs: pkgs.nixfmt-rfc-style);
-
       devShells = forAllSystems supportedSystems (pkgs: {
         default = pkgs.mkShell {
           buildInputs = [
-            # stable components
+            pkgs.rust-analyzer
+
+            # Rust components
             pkgs.fenix.stable.rustc
             pkgs.fenix.stable.cargo
             pkgs.fenix.stable.rust-std
             pkgs.fenix.stable.clippy
             pkgs.fenix.stable.rust-src
             pkgs.fenix.stable.rust-docs
-
-            # nightly rustfmt
             pkgs.fenix.latest.rustfmt
-
-            # rust-analyzer
-            pkgs.rust-analyzer
           ];
         };
       });
