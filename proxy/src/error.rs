@@ -10,6 +10,4 @@ pub enum Error {
     Protocol(#[from] ProtocolError),
     #[error("Invalid packet with id {id}")]
     InvalidPacket { id: i32 },
-    #[error("Invalid intent with value {value}")]
-    InvalidIntent { value: i32 },
 }

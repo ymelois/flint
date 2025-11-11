@@ -33,7 +33,10 @@ use crate::context::{
     ConnectionContext,
     ConnectionStage,
 };
-use crate::error::Result;
+use crate::error::{
+    Error,
+    Result,
+};
 use crate::packet::{
     Packet,
     PacketReader,
@@ -154,7 +157,9 @@ where
 {
     match context.stage {
         ConnectionStage::Handshake => {
-            context.client_write.write_packet(packet)?;
+            return Err(Error::InvalidPacket {
+                id: packet.id(),
+            });
         }
         ConnectionStage::Status => {
             context.client_write.write_packet(packet)?;

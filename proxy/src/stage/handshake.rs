@@ -26,8 +26,34 @@ struct Handshake {
     pub protocol_version: i32,
     pub server_address: String,
     pub server_port: u16,
-    #[serde(deserialize_with = "deserialize_varint")]
-    pub intent: i32,
+    #[serde(deserialize_with = "deserialize_intent")]
+    pub intent: Intent,
+}
+
+#[derive(Debug)]
+enum Intent {
+    Status,
+    Login,
+    Transfer,
+}
+
+fn deserialize_intent<'de, D>(deserializer: D) -> Result<Intent, D::Error>
+where
+    D: serde::de::Deserializer<'de>,
+{
+    let raw_intent: i32 = deserialize_varint(deserializer)?;
+    match raw_intent {
+        1 => Ok(Intent::Status),
+        2 => Ok(Intent::Login),
+        3 => Ok(Intent::Transfer),
+        _ => Err(serde::de::Error::custom(format!(
+            "Invalid intent: {raw_intent}"
+        ))),
+    }
+}
+
+impl Handshake {
+    const ID: i32 = 0x00;
 }
 
 pub fn handle_serverbound_packet<'packet_ref, CW, SW, P>(
@@ -42,9 +68,8 @@ where
     let packet = packet.as_ref();
 
     match packet.id() {
-        // 0x00 intention
-        0x00 => {
-            trace!("Serverbound (0x00 intention): {packet:?}");
+        Handshake::ID => {
+            trace!("Serverbound: {packet:?}");
 
             let handshake: Handshake = from_slice(packet.data())?;
             debug!("{handshake:?}");
@@ -56,22 +81,17 @@ where
             context.server_write.write_packet(packet)?;
 
             match handshake.intent {
-                0x01 => {
+                Intent::Status => {
                     *context.stage = ConnectionStage::Status;
                 }
-                0x02 => {
+                Intent::Login => {
                     *context.stage = ConnectionStage::Login;
                 }
-                0x03 => {
+                Intent::Transfer => {
                     // after a transfer command from the Configuration or Play state, we
                     // should recieve a handshake with
                     // the Transfer intent, and then a login packet
                     *context.stage = ConnectionStage::Login;
-                }
-                value => {
-                    return Err(Error::InvalidIntent {
-                        value,
-                    });
                 }
             }
         }
