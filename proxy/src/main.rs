@@ -1,5 +1,6 @@
 mod cli;
 mod frame;
+mod packet;
 mod util;
 
 use std::net::{
@@ -23,10 +24,10 @@ use log::{
 };
 
 use crate::cli::Cli;
-use crate::frame::{
-    Frame,
-    FrameReader,
-    FrameWriter,
+use crate::packet::{
+    Packet,
+    PacketReader,
+    PacketWriter,
 };
 
 macro_rules! unwrap_or {
@@ -68,8 +69,8 @@ fn main() {
         unwrap_or!(continue, client.set_nodelay(true));
         unwrap_or!(continue, server.set_nodelay(true));
 
-        let (tx_client, rx_client) = unbounded::<Frame>();
-        let (tx_server, rx_server) = unbounded::<Frame>();
+        let (tx_client, rx_client) = unbounded::<Packet>();
+        let (tx_server, rx_server) = unbounded::<Packet>();
 
         let client_read = unwrap_or!(continue, client.try_clone());
         let server_read = unwrap_or!(continue, server.try_clone());
@@ -78,22 +79,22 @@ fn main() {
         let server_reader = spawn_reader(server_read, tx_server);
 
         thread::spawn(move || {
-            let mut client_write = FrameWriter::new(client);
-            let mut server_write = FrameWriter::new(server);
+            let mut client_write = PacketWriter::new(client);
+            let mut server_write = PacketWriter::new(server);
 
             loop {
                 select! {
                     recv(rx_client) -> r => {
-                        let frame = unwrap_or!(break, r);
+                        let packet = unwrap_or!(break, r);
                         trace!("Received frame from client");
-                        debug!("{frame:?}");
-                        unwrap_or!(break, server_write.write_frame(&frame));
+                        debug!("Serverbound: {packet:?}");
+                        unwrap_or!(break, server_write.write_packet(&packet));
                     },
                     recv(rx_server) -> r => {
-                        let frame = unwrap_or!(break, r);
+                        let packet = unwrap_or!(break, r);
                         trace!("Received frame from server");
-                        debug!("{frame:?}");
-                        unwrap_or!(break, client_write.write_frame(&frame));
+                        debug!("Clientbound: {packet:?}");
+                        unwrap_or!(break, client_write.write_packet(&packet));
                     },
                 };
             }
@@ -106,13 +107,13 @@ fn main() {
 
 fn spawn_reader(
     stream: TcpStream,
-    tx: Sender<Frame>,
+    tx: Sender<Packet<'static>>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
-        let mut reader = FrameReader::new(CryptoReader::new(stream));
+        let mut reader = PacketReader::new(CryptoReader::new(stream));
 
-        while let Ok((frame, _)) = reader.read_frame() {
-            _ = tx.send(frame);
+        while let Ok((packet, _)) = reader.read_packet() {
+            _ = tx.send(packet);
         }
     })
 }

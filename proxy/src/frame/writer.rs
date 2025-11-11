@@ -18,7 +18,7 @@ impl<W: io::Write> FrameWriter<W> {
         &mut self,
         frame: &Frame,
     ) -> io::Result<usize> {
-        let data = frame.data.as_slice();
+        let data = frame.data();
         let mut written_bytes = 0;
 
         written_bytes += self.inner.write_len(data.len())?;

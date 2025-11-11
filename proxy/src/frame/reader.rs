@@ -14,12 +14,12 @@ impl<R: io::Read> FrameReader<R> {
         }
     }
 
-    pub fn read_frame(&mut self) -> io::Result<(Frame, usize)> {
+    pub fn read_frame(&mut self) -> io::Result<(Frame<'static>, usize)> {
         let (len, read) = self.inner.read_len()?;
 
         let mut data = vec![0; len];
         self.inner.read_exact(&mut data)?;
 
-        Ok((Frame::new(data), read + len))
+        Ok((Frame::new_owned(data), read + len))
     }
 }

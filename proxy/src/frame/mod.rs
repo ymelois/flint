@@ -5,14 +5,32 @@ pub use reader::FrameReader;
 pub use writer::FrameWriter;
 
 #[derive(Debug)]
-pub struct Frame {
-    pub data: Vec<u8>,
+pub enum Frame<'frame_ref> {
+    Ref { data: &'frame_ref [u8] },
+    Owned { data: Vec<u8> },
 }
 
-impl Frame {
-    pub fn new(data: Vec<u8>) -> Self {
-        Self {
+impl<'frame_ref> Frame<'frame_ref> {
+    pub fn new_ref(data: &'frame_ref [u8]) -> Self {
+        Self::Ref {
             data,
+        }
+    }
+
+    pub fn new_owned(data: Vec<u8>) -> Self {
+        Self::Owned {
+            data,
+        }
+    }
+
+    pub fn data(&self) -> &[u8] {
+        match self {
+            Frame::Ref {
+                data,
+            } => data,
+            Frame::Owned {
+                data,
+            } => data.as_slice(),
         }
     }
 }
