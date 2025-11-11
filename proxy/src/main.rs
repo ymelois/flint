@@ -7,6 +7,7 @@ mod stage;
 mod util;
 
 use std::net::{
+    Shutdown,
     TcpListener,
     TcpStream,
 };
@@ -88,12 +89,15 @@ fn main() {
         let client_read = unwrap_or!(continue, client.try_clone());
         let server_read = unwrap_or!(continue, server.try_clone());
 
+        let client_write = unwrap_or!(continue, client.try_clone());
+        let server_write = unwrap_or!(continue, server.try_clone());
+
         let client_reader = spawn_reader(client_read, tx_client);
         let server_reader = spawn_reader(server_read, tx_server);
 
         thread::spawn(move || {
-            let mut client_write = PacketWriter::new(client);
-            let mut server_write = PacketWriter::new(server);
+            let mut client_write = PacketWriter::new(client_write);
+            let mut server_write = PacketWriter::new(server_write);
 
             let mut connection_stage = ConnectionStage::Handshake;
 
@@ -125,6 +129,9 @@ fn main() {
                     },
                 };
             }
+
+            _ = client.shutdown(Shutdown::Both);
+            _ = server.shutdown(Shutdown::Both);
 
             _ = client_reader.join();
             _ = server_reader.join();
