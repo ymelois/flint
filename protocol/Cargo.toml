@@ -1,27 +1,15 @@
 [package]
 name = "protocol"
 version = "0.1.0"
-edition.workspace = true
 authors.workspace = true
+edition.workspace = true
 repository.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-bytebuf = { workspace = true, features = ["alloc"] }
-packet.workspace = true
-
-json = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
-serde_derive = { workspace = true, optional = true }
-uuid.workspace = true
+serde.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true
-
-[features]
-default = []
-json = ["std", "bytebuf/json", "dep:json"]
-serde = ["dep:serde", "dep:serde_derive"]
-
-std = ["bytebuf/std", "packet/std", "serde?/std"]

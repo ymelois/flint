@@ -1,13 +1,19 @@
 mod cli;
+mod context;
+mod error;
 mod frame;
 mod packet;
+mod stage;
 mod util;
 
 use std::net::{
     TcpListener,
     TcpStream,
 };
-use std::thread;
+use std::{
+    io,
+    thread,
+};
 
 use clap::Parser as _;
 use crossbeam_channel::{
@@ -17,21 +23,26 @@ use crossbeam_channel::{
 };
 use crypto_stream::CryptoReader;
 use log::{
-    debug,
     error,
     info,
     trace,
 };
 
 use crate::cli::Cli;
+use crate::context::{
+    ConnectionContext,
+    ConnectionStage,
+};
+use crate::error::Result;
 use crate::packet::{
     Packet,
     PacketReader,
     PacketWriter,
 };
+use crate::stage::handshake;
 
 macro_rules! unwrap_or {
-    ($action:expr, $result:expr) => {
+    ($action:expr, $result:expr $(,)?) => {
         match $result {
             Ok(value) => value,
             Err(err) => {
@@ -60,9 +71,8 @@ fn main() {
     for client in listener.incoming() {
         let client = unwrap_or!(continue, client);
 
-        if let Ok(client_addr) = client.peer_addr() {
-            info!("Accepted client connection from {client_addr}",);
-        }
+        let client_addr = unwrap_or!(continue, client.peer_addr());
+        info!("Accepted client connection from {client_addr}");
 
         let server = unwrap_or!(continue, TcpStream::connect(&server_addr));
 
@@ -82,25 +92,41 @@ fn main() {
             let mut client_write = PacketWriter::new(client);
             let mut server_write = PacketWriter::new(server);
 
+            let mut connection_stage = ConnectionStage::Handshake;
+
+            let mut connection_context = ConnectionContext::new(
+                &rx_client,
+                &rx_server,
+                &mut client_write,
+                &mut server_write,
+                &mut connection_stage,
+            );
+
             loop {
                 select! {
                     recv(rx_client) -> r => {
                         let packet = unwrap_or!(break, r);
-                        trace!("Received frame from client");
-                        debug!("Serverbound: {packet:?}");
-                        unwrap_or!(break, server_write.write_packet(&packet));
+                        trace!("Clientbound packet: {packet:?}");
+                        unwrap_or!(
+                            break,
+                            handle_serverbound_packet(&mut connection_context, packet),
+                        );
                     },
                     recv(rx_server) -> r => {
                         let packet = unwrap_or!(break, r);
-                        trace!("Received frame from server");
-                        debug!("Clientbound: {packet:?}");
-                        unwrap_or!(break, client_write.write_packet(&packet));
+                        trace!("Serverbound packet: {packet:?}");
+                        unwrap_or!(
+                            break,
+                            handle_clientbound_packet(&mut connection_context, packet),
+                        );
                     },
                 };
             }
 
             _ = client_reader.join();
             _ = server_reader.join();
+
+            info!("Closed connection for client {client_addr}");
         });
     }
 }
@@ -116,4 +142,62 @@ fn spawn_reader(
             _ = tx.send(packet);
         }
     })
+}
+
+fn handle_clientbound_packet<CW, SW>(
+    context: &mut ConnectionContext<'_, CW, SW>,
+    packet: Packet<'static>,
+) -> Result<()>
+where
+    CW: io::Write,
+    SW: io::Write,
+{
+    match context.stage {
+        ConnectionStage::Handshake => {
+            context.client_write.write_packet(packet)?;
+        }
+        ConnectionStage::Status => {
+            context.client_write.write_packet(packet)?;
+        }
+        ConnectionStage::Login => {
+            context.client_write.write_packet(packet)?;
+        }
+        ConnectionStage::Configuration => {
+            context.client_write.write_packet(packet)?;
+        }
+        ConnectionStage::Play => {
+            context.client_write.write_packet(packet)?;
+        }
+    }
+
+    Ok(())
+}
+
+fn handle_serverbound_packet<CW, SW>(
+    context: &mut ConnectionContext<'_, CW, SW>,
+    packet: Packet<'static>,
+) -> Result<()>
+where
+    CW: io::Write,
+    SW: io::Write,
+{
+    match context.stage {
+        ConnectionStage::Handshake => {
+            handshake::handle_serverbound_packet(context, packet)?;
+        }
+        ConnectionStage::Status => {
+            context.server_write.write_packet(packet)?;
+        }
+        ConnectionStage::Login => {
+            context.server_write.write_packet(packet)?;
+        }
+        ConnectionStage::Configuration => {
+            context.server_write.write_packet(packet)?;
+        }
+        ConnectionStage::Play => {
+            context.server_write.write_packet(packet)?;
+        }
+    }
+
+    Ok(())
 }

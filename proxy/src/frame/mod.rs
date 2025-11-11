@@ -34,3 +34,11 @@ impl<'frame_ref> Frame<'frame_ref> {
         }
     }
 }
+
+impl<'frame_ref> AsRef<Frame<'frame_ref>> for Frame<'frame_ref> {
+    fn as_ref(&self) -> &Frame<'frame_ref> { self }
+}
+
+impl<'frame_ref> AsMut<Frame<'frame_ref>> for Frame<'frame_ref> {
+    fn as_mut(&mut self) -> &mut Frame<'frame_ref> { self }
+}

@@ -53,3 +53,11 @@ impl<'packet_ref> Packet<'packet_ref> {
         }
     }
 }
+
+impl<'packet_ref> AsRef<Packet<'packet_ref>> for Packet<'packet_ref> {
+    fn as_ref(&self) -> &Packet<'packet_ref> { self }
+}
+
+impl<'packet_ref> AsMut<Packet<'packet_ref>> for Packet<'packet_ref> {
+    fn as_mut(&mut self) -> &mut Packet<'packet_ref> { self }
+}

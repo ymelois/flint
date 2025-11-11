@@ -26,10 +26,12 @@ impl<W: io::Write> PacketWriter<W> {
         }
     }
 
-    pub fn write_packet(
+    pub fn write_packet<'packet_ref, P: AsRef<Packet<'packet_ref>>>(
         &mut self,
-        packet: &Packet,
+        packet: P,
     ) -> io::Result<usize> {
+        let packet = packet.as_ref();
+
         let mut data = io::Cursor::new(Vec::new());
         data.write_varint(packet.id())?;
         data.write_all(packet.data())?;
@@ -54,6 +56,6 @@ impl<W: io::Write> PacketWriter<W> {
             &data
         };
 
-        self.frame_writer.write_frame(&Frame::new_ref(frame_data))
+        self.frame_writer.write_frame(Frame::new_ref(frame_data))
     }
 }

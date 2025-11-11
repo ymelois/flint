@@ -14,10 +14,12 @@ impl<W: io::Write> FrameWriter<W> {
         }
     }
 
-    pub fn write_frame(
+    pub fn write_frame<'frame_ref, F: AsRef<Frame<'frame_ref>>>(
         &mut self,
-        frame: &Frame,
+        frame: F,
     ) -> io::Result<usize> {
+        let frame = frame.as_ref();
+
         let data = frame.data();
         let mut written_bytes = 0;
 

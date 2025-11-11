@@ -1,11 +1,8 @@
 [workspace]
 resolver = "3"
 members = [
-  "bytebuf",
   "crypto-stream",
-  "framed-transport",
   "key-exchange",
-  "packet",
   "protocol",
   "proxy",
 ]
@@ -20,7 +17,6 @@ publish = false
 [workspace.dependencies]
 aes = "0.8.4"
 anyhow = "1.0.99"
-bytebuf = { path = "bytebuf" }
 cfb8 = "0.8.1"
 cipher = "0.4.4"
 clap = "4.5.46"
@@ -29,12 +25,10 @@ crypto-stream = { path = "crypto-stream" }
 env_logger = "0.11.8"
 fastrand = "2.1.1"
 flate2 = "1.1.2"
-framed-transport = { path = "framed-transport" }
 json = "0.12.4"
 key-exchange = { path = "key-exchange" }
 log = "0.4.27"
 md5 = "0.8.0"
-packet = { path = "packet" }
 parking_lot = "0.12.4"
 protocol = { path = "protocol" }
 rand = "0.8.5"
@@ -46,7 +40,6 @@ reqwest = { version = "0.12.23", default-features = false, features = [
 ] }
 rsa = "0.9.8"
 serde = "1.0.228"
-serde_derive = "1.0.228"
 sha1 = "0.10.6"
 thiserror = "2.0.16"
 uuid = "1.18.1"
@@ -57,6 +50,7 @@ cargo = { level = "warn", priority = -1 }
 complexity = { level = "deny", priority = -1 }
 float_arithmetic = "deny"
 missing_assert_message = "deny"
+missing_errors_doc = "allow"
 pedantic = { level = "deny", priority = -1 }
 perf = { level = "deny", priority = -1 }
 rc_buffer = "deny"

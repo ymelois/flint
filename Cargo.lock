@@ -88,12 +88,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "anyhow"
-version = "1.0.100"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a23eb6b1614318a8071c9b2521f36b424b2c83db5eb3a0fead4a6c0809af6e61"
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -161,15 +155,6 @@ name = "bumpalo"
 version = "3.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "46c5e41b57b8bba42a04676d81cb89e9ee8e859a1a66f80a5a72e1cb76b34d43"
-
-[[package]]
-name = "bytebuf"
-version = "0.1.0"
-dependencies = [
- "json",
- "thiserror",
- "uuid",
-]
 
 [[package]]
 name = "byteorder"
@@ -450,19 +435,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
 dependencies = [
  "percent-encoding",
-]
-
-[[package]]
-name = "framed-transport"
-version = "0.1.0"
-dependencies = [
- "bytebuf",
- "crypto-stream",
- "flate2",
- "key-exchange",
- "packet",
- "parking_lot",
- "thiserror",
 ]
 
 [[package]]
@@ -1066,14 +1038,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4895175b425cb1f87721b59f0f286c2092bd4af812243672510e1ac53e2e0ad"
 
 [[package]]
-name = "packet"
-version = "0.1.0"
-dependencies = [
- "bytebuf",
- "thiserror",
-]
-
-[[package]]
 name = "parking_lot"
 version = "0.12.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1190,36 +1154,28 @@ dependencies = [
 name = "protocol"
 version = "0.1.0"
 dependencies = [
- "bytebuf",
- "json",
- "packet",
  "serde",
- "serde_derive",
- "uuid",
+ "thiserror",
 ]
 
 [[package]]
 name = "proxy"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "clap",
  "crossbeam-channel",
  "crypto-stream",
  "env_logger",
  "fastrand",
  "flate2",
- "framed-transport",
  "json",
  "key-exchange",
  "log",
  "md5",
- "packet",
  "parking_lot",
  "protocol",
  "reqwest",
  "serde",
- "serde_derive",
  "sha1",
  "thiserror",
  "uuid",
