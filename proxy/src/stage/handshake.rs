@@ -1,9 +1,6 @@
 use std::io;
 
-use log::{
-    debug,
-    trace,
-};
+use log::debug;
 use protocol::de::{
     deserialize_varint,
     from_slice,
@@ -69,8 +66,6 @@ where
 
     match packet.id() {
         Handshake::ID => {
-            trace!("Serverbound: {packet:?}");
-
             let handshake: Handshake = from_slice(packet.data())?;
             debug!("{handshake:?}");
 

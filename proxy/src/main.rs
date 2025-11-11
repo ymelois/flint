@@ -24,7 +24,6 @@ use crossbeam_channel::{
 };
 use crypto_stream::CryptoReader;
 use log::{
-    error,
     info,
     trace,
 };
@@ -50,9 +49,27 @@ macro_rules! unwrap_or {
         match $result {
             Ok(value) => value,
             Err(err) => {
-                error!("Unexpected error: {err}");
+                ::log::error!("Unexpected error: {err}");
                 $action;
             }
+        }
+    };
+}
+
+macro_rules! recv_packet {
+    ($result:expr) => {
+        match $result {
+            Ok(packet) => packet,
+            Err(err) => match ::crossbeam_channel::TryRecvError::from(err) {
+                ::crossbeam_channel::TryRecvError::Empty => {
+                    ::log::warn!("Receiving packet on an empty channel, retrying...");
+                    continue;
+                }
+                ::crossbeam_channel::TryRecvError::Disconnected => {
+                    ::log::debug!("Channel disconnected");
+                    break;
+                }
+            },
         }
     };
 }
@@ -112,16 +129,16 @@ fn main() {
             loop {
                 select! {
                     recv(rx_client) -> r => {
-                        let packet = unwrap_or!(break, r);
-                        trace!("Clientbound packet: {packet:?}");
+                        let packet = recv_packet!(r);
+                        trace!("Serverbound: {packet:?}");
                         unwrap_or!(
                             break,
                             handle_serverbound_packet(&mut connection_context, packet),
                         );
                     },
                     recv(rx_server) -> r => {
-                        let packet = unwrap_or!(break, r);
-                        trace!("Serverbound packet: {packet:?}");
+                        let packet = recv_packet!(r);
+                        trace!("Clientbound: {packet:?}");
                         unwrap_or!(
                             break,
                             handle_clientbound_packet(&mut connection_context, packet),
