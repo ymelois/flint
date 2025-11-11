@@ -78,7 +78,7 @@ where
             // String::from(state.server_host().as_ref());
             // handshake.server_port = state.server_port();
 
-            context.server_write.write_packet(packet)?;
+            context.server.write_packet(packet)?;
 
             match handshake.intent {
                 Intent::Status => {

@@ -162,16 +162,16 @@ where
             });
         }
         ConnectionStage::Status => {
-            context.client_write.write_packet(packet)?;
+            context.client.write_packet(packet)?;
         }
         ConnectionStage::Login => {
-            context.client_write.write_packet(packet)?;
+            context.client.write_packet(packet)?;
         }
         ConnectionStage::Configuration => {
-            context.client_write.write_packet(packet)?;
+            context.client.write_packet(packet)?;
         }
         ConnectionStage::Play => {
-            context.client_write.write_packet(packet)?;
+            context.client.write_packet(packet)?;
         }
     }
 
@@ -191,16 +191,16 @@ where
             handshake::handle_serverbound_packet(context, packet)?;
         }
         ConnectionStage::Status => {
-            context.server_write.write_packet(packet)?;
+            context.server.write_packet(packet)?;
         }
         ConnectionStage::Login => {
-            context.server_write.write_packet(packet)?;
+            context.server.write_packet(packet)?;
         }
         ConnectionStage::Configuration => {
-            context.server_write.write_packet(packet)?;
+            context.server.write_packet(packet)?;
         }
         ConnectionStage::Play => {
-            context.server_write.write_packet(packet)?;
+            context.server.write_packet(packet)?;
         }
     }
 
