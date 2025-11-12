@@ -11,6 +11,7 @@ use std::net::{
     TcpListener,
     TcpStream,
 };
+use std::sync::Arc;
 use std::{
     io,
     thread,
@@ -32,6 +33,7 @@ use crate::cli::Cli;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    ProxyContext,
 };
 use crate::error::{
     Error,
@@ -87,9 +89,14 @@ fn main() {
     let server_port = args.server_port;
     let server_addr = format!("{server_host}:{server_port}");
 
+    let proxy_context = ProxyContext::new(server_host, server_port);
+    let proxy_context = Arc::new(proxy_context);
+
     let listener = TcpListener::bind(proxy_addr).expect("Failed to bind to proxy address");
 
     for client in listener.incoming() {
+        let proxy_context = Arc::clone(&proxy_context);
+
         let client = unwrap_or!(continue, client);
 
         let client_addr = unwrap_or!(continue, client.peer_addr());
@@ -133,7 +140,11 @@ fn main() {
                         trace!("Serverbound: {packet:?}");
                         unwrap_or!(
                             break,
-                            handle_serverbound_packet(&mut connection_context, packet),
+                            handle_serverbound_packet(
+                                &proxy_context,
+                                &mut connection_context,
+                                packet,
+                            ),
                         );
                     },
                     recv(rx_server) -> r => {
@@ -141,7 +152,11 @@ fn main() {
                         trace!("Clientbound: {packet:?}");
                         unwrap_or!(
                             break,
-                            handle_clientbound_packet(&mut connection_context, packet),
+                            handle_clientbound_packet(
+                                &proxy_context,
+                                &mut connection_context,
+                                packet,
+                            ),
                         );
                     },
                 };
@@ -172,30 +187,31 @@ fn spawn_reader(
 }
 
 fn handle_clientbound_packet<CW, SW>(
-    context: &mut ConnectionContext<'_, CW, SW>,
+    _proxy_context: &ProxyContext,
+    conn_context: &mut ConnectionContext<'_, CW, SW>,
     packet: Packet<'static>,
 ) -> Result<()>
 where
     CW: io::Write,
     SW: io::Write,
 {
-    match context.stage {
+    match conn_context.stage {
         ConnectionStage::Handshake => {
             return Err(Error::InvalidPacket {
                 id: packet.id(),
             });
         }
         ConnectionStage::Status => {
-            context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet)?;
         }
         ConnectionStage::Login => {
-            context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet)?;
         }
         ConnectionStage::Configuration => {
-            context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet)?;
         }
         ConnectionStage::Play => {
-            context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet)?;
         }
     }
 
@@ -203,28 +219,29 @@ where
 }
 
 fn handle_serverbound_packet<CW, SW>(
-    context: &mut ConnectionContext<'_, CW, SW>,
+    proxy_context: &ProxyContext,
+    conn_context: &mut ConnectionContext<'_, CW, SW>,
     packet: Packet<'static>,
 ) -> Result<()>
 where
     CW: io::Write,
     SW: io::Write,
 {
-    match context.stage {
+    match conn_context.stage {
         ConnectionStage::Handshake => {
-            handshake::handle_serverbound_packet(context, packet)?;
+            handshake::handle_serverbound_packet(proxy_context, conn_context, packet)?;
         }
         ConnectionStage::Status => {
-            context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet)?;
         }
         ConnectionStage::Login => {
-            context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet)?;
         }
         ConnectionStage::Configuration => {
-            context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet)?;
         }
         ConnectionStage::Play => {
-            context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet)?;
         }
     }
 

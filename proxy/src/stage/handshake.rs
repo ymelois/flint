@@ -10,6 +10,7 @@ use serde::Deserialize;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    ProxyContext,
 };
 use crate::error::{
     Error,
@@ -54,7 +55,8 @@ impl Handshake {
 }
 
 pub fn handle_serverbound_packet<'packet_ref, CW, SW, P>(
-    context: &mut ConnectionContext<CW, SW>,
+    proxy_context: &ProxyContext,
+    conn_context: &mut ConnectionContext<CW, SW>,
     packet: P,
 ) -> Result<()>
 where
@@ -66,27 +68,30 @@ where
 
     match packet.id() {
         Handshake::ID => {
-            let handshake: Handshake = from_slice(packet.data())?;
+            let mut handshake: Handshake = from_slice(packet.data())?;
             debug!("{handshake:?}");
 
-            // handshake.server_address =
-            // String::from(state.server_host().as_ref());
-            // handshake.server_port = state.server_port();
+            handshake
+                .server_address
+                .clone_from(&proxy_context.server_host);
+            handshake.server_port = proxy_context.server_port;
 
-            context.server.write_packet(packet)?;
+            // TODO: handshake -> packet
+
+            conn_context.server.write_packet(packet)?;
 
             match handshake.intent {
                 Intent::Status => {
-                    *context.stage = ConnectionStage::Status;
+                    *conn_context.stage = ConnectionStage::Status;
                 }
                 Intent::Login => {
-                    *context.stage = ConnectionStage::Login;
+                    *conn_context.stage = ConnectionStage::Login;
                 }
                 Intent::Transfer => {
                     // after a transfer command from the Configuration or Play state, we
                     // should recieve a handshake with
                     // the Transfer intent, and then a login packet
-                    *context.stage = ConnectionStage::Login;
+                    *conn_context.stage = ConnectionStage::Login;
                 }
             }
         }
