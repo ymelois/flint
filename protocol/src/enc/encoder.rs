@@ -1,0 +1,76 @@
+use super::Encode;
+
+pub trait Encoder {
+    fn encode_bool(
+        &mut self,
+        value: bool,
+    );
+    fn encode_i8(
+        &mut self,
+        value: i8,
+    );
+    fn encode_i16(
+        &mut self,
+        value: i16,
+    );
+    fn encode_i32(
+        &mut self,
+        value: i32,
+    );
+    fn encode_i64(
+        &mut self,
+        value: i64,
+    );
+    fn encode_u8(
+        &mut self,
+        value: u8,
+    );
+    fn encode_u16(
+        &mut self,
+        value: u16,
+    );
+    fn encode_u32(
+        &mut self,
+        value: u32,
+    );
+    fn encode_u64(
+        &mut self,
+        value: u64,
+    );
+    fn encode_f32(
+        &mut self,
+        value: f32,
+    );
+    fn encode_f64(
+        &mut self,
+        value: f64,
+    );
+    fn encode_option<T: Encode>(
+        &mut self,
+        value: Option<&T>,
+    );
+    fn encode_prefixed_option<T: Encode>(
+        &mut self,
+        value: Option<&T>,
+    );
+    fn encode_bytes(
+        &mut self,
+        value: &[u8],
+    );
+    fn encode_array<T: Encode>(
+        &mut self,
+        value: &[T],
+    );
+    fn encode_str(
+        &mut self,
+        value: &str,
+    );
+    fn encode_varint(
+        &mut self,
+        value: i32,
+    );
+    fn encode_varlong(
+        &mut self,
+        value: i64,
+    );
+}

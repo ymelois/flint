@@ -1,4 +1,6 @@
-pub mod de;
+pub mod dec;
+pub mod enc;
 pub mod error;
 
-pub use de::Deserializer;
+pub use dec::Decoder;
+pub use enc::Encoder;

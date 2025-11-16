@@ -15,14 +15,12 @@ crypto-stream.workspace = true
 env_logger.workspace = true
 fastrand.workspace = true
 flate2.workspace = true
-json.workspace = true
 key-exchange.workspace = true
 log.workspace = true
 md5.workspace = true
 parking_lot.workspace = true
 protocol.workspace = true
 reqwest = { workspace = true, features = ["blocking", "json"] }
-serde.workspace = true
 sha1.workspace = true
 thiserror.workspace = true
 uuid = { workspace = true, features = ["serde"] }

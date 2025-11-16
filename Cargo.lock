@@ -867,12 +867,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json"
-version = "0.12.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "078e285eafdfb6c4b434e0d31e8cfcb5115b651496faca5749b88fafd4f23bfd"
-
-[[package]]
 name = "key-exchange"
 version = "0.1.0"
 dependencies = [
@@ -1154,7 +1148,6 @@ dependencies = [
 name = "protocol"
 version = "0.1.0"
 dependencies = [
- "serde",
  "thiserror",
 ]
 
@@ -1168,14 +1161,12 @@ dependencies = [
  "env_logger",
  "fastrand",
  "flate2",
- "json",
  "key-exchange",
  "log",
  "md5",
  "parking_lot",
  "protocol",
  "reqwest",
- "serde",
  "sha1",
  "thiserror",
  "uuid",

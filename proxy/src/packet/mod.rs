@@ -1,6 +1,10 @@
 mod reader;
 mod writer;
 
+use protocol::enc::{
+    Encode,
+    to_bytes,
+};
 pub use reader::PacketReader;
 pub use writer::PacketWriter;
 
@@ -60,4 +64,13 @@ impl<'packet_ref> AsRef<Packet<'packet_ref>> for Packet<'packet_ref> {
 
 impl<'packet_ref> AsMut<Packet<'packet_ref>> for Packet<'packet_ref> {
     fn as_mut(&mut self) -> &mut Packet<'packet_ref> { self }
+}
+
+pub trait ToPacket: Encode + Sized {
+    const ID: i32;
+
+    fn to_packet(&self) -> Packet<'_> {
+        let packet_data = to_bytes(self);
+        Packet::new_owned(Self::ID, packet_data)
+    }
 }

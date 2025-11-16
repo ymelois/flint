@@ -25,7 +25,6 @@ crypto-stream = { path = "crypto-stream" }
 env_logger = "0.11.8"
 fastrand = "2.1.1"
 flate2 = "1.1.2"
-json = "0.12.4"
 key-exchange = { path = "key-exchange" }
 log = "0.4.27"
 md5 = "0.8.0"
@@ -39,7 +38,6 @@ reqwest = { version = "0.12.23", default-features = false, features = [
   "system-proxy"
 ] }
 rsa = "0.9.8"
-serde = "1.0.228"
 sha1 = "0.10.6"
 thiserror = "2.0.16"
 uuid = "1.18.1"
