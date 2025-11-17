@@ -7,6 +7,7 @@ use protocol::handshake::{
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    PlayerContext,
     ProxyContext,
 };
 use crate::error::{
@@ -25,6 +26,7 @@ impl_packet!(Handshake[ID = 0x00]);
 pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
+    _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {
@@ -36,7 +38,7 @@ pub async fn handle_serverbound_packet(
                 .server_address
                 .clone_from(&proxy_context.server_host);
             handshake.server_port = proxy_context.server_port;
-            debug!("Corrected: {handshake:?}");
+            debug!("Sending: {handshake:?}");
 
             conn_context
                 .server

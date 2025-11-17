@@ -1,13 +1,14 @@
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use bytebuf::{
-    ByteBufReader,
-    ByteBufWriter,
-};
-use packet::Packet;
-use packet::error::PacketError;
 use uuid::Uuid;
+
+use crate::dec::{
+    Decode,
+    Decoder,
+};
+use crate::enc::{
+    Encode,
+    Encoder,
+};
+use crate::error::Result;
 
 #[derive(Debug)]
 pub struct ServerboundHello {
@@ -15,38 +16,21 @@ pub struct ServerboundHello {
     pub uuid: Uuid,
 }
 
-impl ServerboundHello {
-    const ID: i32 = 0x00;
-}
-
-impl TryFrom<&Packet> for ServerboundHello {
-    type Error = PacketError;
-
-    fn try_from(value: &Packet) -> Result<Self, Self::Error> {
-        if value.id != Self::ID {
-            return Err(PacketError::InvalidId(value.id));
-        }
-
-        let mut reader = ByteBufReader::new(&value.data);
-
+impl Decode for ServerboundHello {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            name: reader.read()?,
-            uuid: reader.read()?,
+            name: decoder.decode_string()?,
+            uuid: Uuid::decode(decoder)?,
         })
     }
 }
 
-impl From<&ServerboundHello> for Packet {
-    fn from(value: &ServerboundHello) -> Self {
-        let buf = Vec::new();
-        let mut writer = ByteBufWriter::new(buf);
-
-        writer.write(&value.name);
-        writer.write(value.uuid);
-
-        Self {
-            id: ServerboundHello::ID,
-            data: writer.into_inner(),
-        }
+impl Encode for ServerboundHello {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.name);
+        self.uuid.encode(encoder);
     }
 }

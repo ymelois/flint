@@ -6,7 +6,10 @@ use rsa::pkcs1v15::Pkcs1v15Encrypt;
 use rsa::pkcs8::EncodePublicKey as _;
 use rsa::pkcs8::spki::Document as SpkiDocument;
 
-use crate::error::KeyExchangeError;
+use crate::error::{
+    Error,
+    Result,
+};
 
 #[derive(Debug)]
 pub struct KeyExchange {
@@ -19,7 +22,7 @@ impl KeyExchange {
     ///
     /// # Errors
     /// Returns an error if RSA key generation or SPKI encoding fails.
-    pub fn generate() -> Result<Self, KeyExchangeError> {
+    pub fn generate() -> Result<Self> {
         let mut rng = OsRng;
         // Java Edition login uses 1024-bit RSA key exchange
         let private = RsaPrivateKey::new(&mut rng, 1024)?;
@@ -41,15 +44,13 @@ impl KeyExchange {
     pub fn decrypt_pkcs1v15<const N: usize>(
         &self,
         ciphertext: &[u8],
-    ) -> Result<[u8; N], KeyExchangeError> {
+    ) -> Result<[u8; N]> {
         let plaintext = self
             .private
             .decrypt(Pkcs1v15Encrypt, ciphertext)
-            .map_err(KeyExchangeError::from)?;
+            .map_err(Error::from)?;
 
         // try converting the plaintext to a fixed-size array
-        plaintext
-            .try_into()
-            .map_err(|_| KeyExchangeError::InvalidLength)
+        plaintext.try_into().map_err(|_| Error::InvalidLength)
     }
 }

@@ -1,12 +1,12 @@
-use alloc::string::String;
-use alloc::vec::Vec;
-
-use bytebuf::{
-    ByteBufReader,
-    ByteBufWriter,
+use crate::dec::{
+    Decode,
+    Decoder,
 };
-use packet::Packet;
-use packet::error::PacketError;
+use crate::enc::{
+    Encode,
+    Encoder,
+};
+use crate::error::Result;
 
 #[derive(Debug)]
 pub struct ClientboundHello {
@@ -16,42 +16,25 @@ pub struct ClientboundHello {
     pub should_authenticate: bool,
 }
 
-impl ClientboundHello {
-    const ID: i32 = 0x01;
-}
-
-impl TryFrom<&Packet> for ClientboundHello {
-    type Error = PacketError;
-
-    fn try_from(value: &Packet) -> Result<Self, Self::Error> {
-        if value.id != Self::ID {
-            return Err(PacketError::InvalidId(value.id));
-        }
-
-        let mut reader = ByteBufReader::new(&value.data);
-
+impl Decode for ClientboundHello {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            server_id: reader.read()?,
-            public_key: reader.read()?,
-            verify_token: reader.read()?,
-            should_authenticate: reader.read()?,
+            server_id: decoder.decode_string()?,
+            public_key: decoder.decode_bytes()?,
+            verify_token: decoder.decode_bytes()?,
+            should_authenticate: decoder.decode_bool()?,
         })
     }
 }
 
-impl From<&ClientboundHello> for Packet {
-    fn from(value: &ClientboundHello) -> Self {
-        let buf = Vec::new();
-        let mut writer = ByteBufWriter::new(buf);
-
-        writer.write(&value.server_id);
-        writer.write(&value.public_key);
-        writer.write(&value.verify_token);
-        writer.write(value.should_authenticate);
-
-        Self {
-            id: ClientboundHello::ID,
-            data: writer.into_inner(),
-        }
+impl Encode for ClientboundHello {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.server_id);
+        encoder.encode_bytes(&self.public_key);
+        encoder.encode_bytes(&self.verify_token);
+        encoder.encode_bool(self.should_authenticate);
     }
 }

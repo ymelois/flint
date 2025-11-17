@@ -17,6 +17,10 @@ impl<W> FrameWriter<W> {
             inner,
         }
     }
+
+    pub fn get_ref(&mut self) -> &W { &self.inner }
+
+    pub fn get_mut(&mut self) -> &mut W { &mut self.inner }
 }
 
 impl<W: AsyncWrite + Unpin> FrameWriter<W> {

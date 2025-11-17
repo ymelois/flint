@@ -1,8 +1,5 @@
-mod serverbound_client_information;
+pub mod client_information;
+mod serverbound_finish_configuration;
 
-pub use serverbound_client_information::{
-    ChatMode,
-    MainHand,
-    ParticleStatus,
-    ServerboundClientInformation,
-};
+pub use client_information::ClientInformation;
+pub use serverbound_finish_configuration::ServerboundFinishConfiguration;

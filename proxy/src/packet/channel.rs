@@ -11,8 +11,8 @@ use crate::error::Result;
 use crate::packet::Packet;
 
 pub struct PacketChannel<R, W> {
-    reader: PacketReader<R>,
-    writer: PacketWriter<W>,
+    pub reader: PacketReader<R>,
+    pub writer: PacketWriter<W>,
 }
 
 impl<R, W> PacketChannel<R, W> {

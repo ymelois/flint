@@ -1,7 +1,9 @@
 use thiserror::Error;
 
+pub type Result<T, E = Error> = core::result::Result<T, E>;
+
 #[derive(Debug, Error)]
-pub enum KeyExchangeError {
+pub enum Error {
     #[error("rsa error: {0}")]
     Rsa(#[from] rsa::errors::Error),
     #[error("spki error: {0}")]

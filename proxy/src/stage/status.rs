@@ -9,6 +9,7 @@ use protocol::types::TextComponent;
 
 use crate::context::{
     ConnectionContext,
+    PlayerContext,
     ProxyContext,
 };
 use crate::error::{
@@ -28,6 +29,7 @@ impl_packet!(PongResponse[ID = 0x01]);
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
+    _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {
@@ -88,6 +90,7 @@ impl_packet!(PingRequest[ID = 0x01]);
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
+    _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {

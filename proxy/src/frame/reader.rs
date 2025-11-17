@@ -17,6 +17,10 @@ impl<R> FrameReader<R> {
             inner,
         }
     }
+
+    pub fn get_ref(&mut self) -> &R { &self.inner }
+
+    pub fn get_mut(&mut self) -> &mut R { &mut self.inner }
 }
 
 impl<R: AsyncRead + Unpin> FrameReader<R> {

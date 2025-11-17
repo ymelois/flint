@@ -1,0 +1,67 @@
+use uuid::Uuid;
+
+use crate::dec::{
+    Decode,
+    Decoder,
+};
+use crate::enc::{
+    Encode,
+    Encoder,
+};
+use crate::error::Result;
+
+#[derive(Debug)]
+pub struct LoginFinished {
+    pub uuid: Uuid,
+    pub username: String,
+    pub properties: Vec<Property>,
+}
+
+impl Decode for LoginFinished {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            uuid: Uuid::decode(decoder)?,
+            username: decoder.decode_string()?,
+            properties: decoder.decode_vec()?,
+        })
+    }
+}
+
+impl Encode for LoginFinished {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        self.uuid.encode(encoder);
+        encoder.encode_str(&self.username);
+        encoder.encode_array(&self.properties);
+    }
+}
+
+#[derive(Debug, Clone, miniserde::Deserialize)]
+pub struct Property {
+    pub name: String,
+    pub value: String,
+    pub signature: Option<String>,
+}
+
+impl Decode for Property {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            name: decoder.decode_string()?,
+            value: decoder.decode_string()?,
+            signature: decoder.decode_prefixed_option()?,
+        })
+    }
+}
+
+impl Encode for Property {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.name);
+        encoder.encode_str(&self.value);
+        encoder.encode_prefixed_option(&self.signature);
+    }
+}

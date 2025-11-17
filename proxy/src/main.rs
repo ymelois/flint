@@ -14,6 +14,7 @@ use crypto_stream::{
     AsyncCryptoReader,
     AsyncCryptoWriter,
 };
+use key_exchange::KeyExchange;
 use log::{
     debug,
     error,
@@ -34,6 +35,7 @@ use crate::cli::Cli;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    PlayerContext,
     ProxyContext,
 };
 use crate::error::{
@@ -44,10 +46,7 @@ use crate::packet::{
     Packet,
     PacketChannel,
 };
-use crate::stage::{
-    handshake,
-    status,
-};
+use crate::util::generate_verify_token;
 
 macro_rules! unwrap_or {
     ($action:expr, $result:expr $(,)?) => {
@@ -82,6 +81,10 @@ type PacketConnection =
 
 trait PacketConnectionExt {
     fn new(stream: TcpStream) -> Self;
+    fn enable_encryption(
+        &mut self,
+        shared_secret: &[u8; 16],
+    );
 }
 
 impl PacketConnectionExt for PacketConnection {
@@ -90,6 +93,18 @@ impl PacketConnectionExt for PacketConnection {
         let reader = AsyncCryptoReader::new(read);
         let writer = AsyncCryptoWriter::new(write);
         Self::new(reader, writer)
+    }
+
+    fn enable_encryption(
+        &mut self,
+        shared_secret: &[u8; 16],
+    ) {
+        self.reader
+            .get_mut()
+            .enable_encryption(shared_secret, shared_secret);
+        self.writer
+            .get_mut()
+            .enable_encryption(shared_secret, shared_secret);
     }
 }
 
@@ -107,7 +122,15 @@ async fn main() {
     let server_port = args.server_port;
     let server_addr = format!("{server_host}:{server_port}");
 
-    let proxy_context = ProxyContext::new(server_host, server_port);
+    let rsa = KeyExchange::generate().expect("Failed to generate RSA keypair");
+    let verify_token = generate_verify_token();
+
+    let proxy_context = ProxyContext {
+        server_host,
+        server_port,
+        rsa,
+        verify_token,
+    };
     let proxy_context = Arc::new(proxy_context);
 
     let listener = TcpListener::bind(proxy_addr)
@@ -130,6 +153,13 @@ async fn main() {
 
             let mut connection_stage = ConnectionStage::Handshake;
 
+            let mut player_context = PlayerContext {
+                name: None,
+                online_uuid: None,
+                offline_uuid: None,
+                properties: None,
+            };
+
             loop {
                 select! {
                     r = client.read_packet() => {
@@ -139,11 +169,12 @@ async fn main() {
                             break,
                             handle_serverbound_packet(
                                 &proxy_context,
-                                ConnectionContext::new(
-                                    &mut client,
-                                    &mut server,
-                                    &mut connection_stage,
-                                ),
+                                ConnectionContext {
+                                    client: &mut client,
+                                    server: &mut server,
+                                    stage: &mut connection_stage,
+                                },
+                                &mut player_context,
                                 &packet,
                             ).await,
                         );
@@ -155,11 +186,12 @@ async fn main() {
                             break,
                             handle_clientbound_packet(
                                 &proxy_context,
-                                ConnectionContext::new(
-                                    &mut client,
-                                    &mut server,
-                                    &mut connection_stage,
-                                ),
+                                ConnectionContext {
+                                    client: &mut client,
+                                    server: &mut server,
+                                    stage: &mut connection_stage,
+                                },
+                                &mut player_context,
                                 &packet,
                             ).await,
                         );
@@ -175,6 +207,7 @@ async fn main() {
 async fn handle_clientbound_packet(
     proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
+    player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
     match conn_context.stage {
@@ -184,16 +217,20 @@ async fn handle_clientbound_packet(
             });
         }
         ConnectionStage::Status => {
-            status::handle_clientbound_packet(proxy_context, conn_context, packet).await?;
+            use stage::status::handle_clientbound_packet;
+            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Login => {
-            conn_context.client.write_packet(packet).await?;
+            use stage::login::handle_clientbound_packet;
+            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Configuration => {
-            conn_context.client.write_packet(packet).await?;
+            use stage::configuration::handle_clientbound_packet;
+            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Play => {
-            conn_context.client.write_packet(packet).await?;
+            use stage::play::handle_clientbound_packet;
+            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
     }
 
@@ -203,23 +240,29 @@ async fn handle_clientbound_packet(
 async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
+    player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
     match conn_context.stage {
         ConnectionStage::Handshake => {
-            handshake::handle_serverbound_packet(proxy_context, conn_context, packet).await?;
+            use stage::handshake::handle_serverbound_packet;
+            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Status => {
-            status::handle_serverbound_packet(proxy_context, conn_context, packet).await?;
+            use stage::status::handle_serverbound_packet;
+            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Login => {
-            conn_context.server.write_packet(packet).await?;
+            use stage::login::handle_serverbound_packet;
+            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Configuration => {
-            conn_context.server.write_packet(packet).await?;
+            use stage::configuration::handle_serverbound_packet;
+            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
         ConnectionStage::Play => {
-            conn_context.server.write_packet(packet).await?;
+            use stage::play::handle_serverbound_packet;
+            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
         }
     }
 

@@ -1,21 +1,20 @@
-use anyhow::{
-    Result,
-    anyhow,
-};
-use protocol::types::Property;
-use serde_derive::Deserialize;
+use miniserde::Deserialize;
+use protocol::login::login_finished::Property;
 use uuid::Uuid;
+
+use crate::error::{
+    Error,
+    Result,
+};
 
 #[derive(Debug, Deserialize)]
 pub struct Payload {
-    #[serde(rename = "id")]
-    _id: Uuid,
-    #[serde(rename = "name")]
-    _name: String,
+    pub id: Uuid,
+    pub name: String,
     pub properties: Vec<Property>,
 }
 
-pub fn verify_session<U, S>(
+pub async fn verify_session<U, S>(
     username: U,
     server_id_hash: S,
 ) -> Result<Payload>
@@ -29,13 +28,18 @@ where
     let base_url = "https://sessionserver.mojang.com/session/minecraft/hasJoined";
     let url = format!("{base_url}?username={username}&serverId={server_id_hash}");
 
-    let response = reqwest::blocking::get(url)?;
+    let response = reqwest::get(url).await?;
 
     if response.status() != reqwest::StatusCode::OK {
-        return Err(anyhow!("session server error: {}", response.status()));
+        return Err(Error::SessionServer {
+            message: format!("got status {}", response.status()),
+        });
     }
 
-    let payload: Payload = response.json()?;
+    let raw: String = response.text().await?;
+    let payload: Payload = miniserde::json::from_str(&raw).map_err(|_| Error::SessionServer {
+        message: "Malformed JSON".to_owned(),
+    })?;
 
     Ok(payload)
 }

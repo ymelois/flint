@@ -1,21 +1,19 @@
-use crate::PacketConnection;
+use key_exchange::KeyExchange;
+use protocol::login::login_finished::Property;
+use uuid::Uuid;
 
-#[derive(Debug, Clone)]
+use crate::PacketConnection;
+use crate::error::{
+    Error,
+    Result,
+};
+
+#[derive(Debug)]
 pub struct ProxyContext {
     pub server_host: String,
     pub server_port: u16,
-}
-
-impl ProxyContext {
-    pub fn new(
-        server_host: String,
-        server_port: u16,
-    ) -> Self {
-        Self {
-            server_host,
-            server_port,
-        }
-    }
+    pub rsa: KeyExchange,
+    pub verify_token: [u8; 4],
 }
 
 pub struct ConnectionContext<'conn> {
@@ -33,16 +31,29 @@ pub enum ConnectionStage {
     Play,
 }
 
-impl<'conn> ConnectionContext<'conn> {
-    pub fn new(
-        client: &'conn mut PacketConnection,
-        server: &'conn mut PacketConnection,
-        stage: &'conn mut ConnectionStage,
-    ) -> Self {
-        Self {
-            client,
-            server,
-            stage,
-        }
+pub struct PlayerContext {
+    pub name: Option<String>,
+    pub online_uuid: Option<Uuid>,
+    pub offline_uuid: Option<Uuid>,
+    pub properties: Option<Vec<Property>>,
+}
+
+impl PlayerContext {
+    pub fn name(&self) -> Result<&str> {
+        self.name.as_deref().ok_or(Error::UninitializedPlayerData)
+    }
+
+    pub fn online_uuid(&self) -> Result<Uuid> {
+        self.online_uuid.ok_or(Error::UninitializedPlayerData)
+    }
+
+    pub fn offline_uuid(&self) -> Result<Uuid> {
+        self.offline_uuid.ok_or(Error::UninitializedPlayerData)
+    }
+
+    pub fn properties(&mut self) -> Result<&mut Vec<Property>> {
+        self.properties
+            .as_mut()
+            .ok_or(Error::UninitializedPlayerData)
     }
 }

@@ -35,6 +35,10 @@ impl<W> PacketWriter<W> {
     }
 
     pub fn unset_compression(&mut self) { self.compression_threshold = None; }
+
+    pub fn get_ref(&mut self) -> &W { self.frame_writer.get_ref() }
+
+    pub fn get_mut(&mut self) -> &mut W { self.frame_writer.get_mut() }
 }
 
 impl<W: AsyncWrite + Unpin> PacketWriter<W> {

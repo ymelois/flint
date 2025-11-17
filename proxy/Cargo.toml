@@ -18,12 +18,14 @@ fastrand.workspace = true
 key-exchange.workspace = true
 log.workspace = true
 md5.workspace = true
+miniserde.workspace = true
 parking_lot.workspace = true
 protocol.workspace = true
-reqwest = { workspace = true, features = ["blocking", "json"] }
+reqwest = { workspace = true, features = ["json"] }
 sha1.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["full"] }
+uuid = { workspace = true, features = ["miniserde"] }
 
 [lints]
 workspace = true

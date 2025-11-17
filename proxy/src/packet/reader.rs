@@ -27,6 +27,10 @@ impl<R> PacketReader<R> {
     pub fn enable_compression(&mut self) { self.has_compression = true; }
 
     pub fn disable_compression(&mut self) { self.has_compression = false; }
+
+    pub fn get_ref(&mut self) -> &R { self.frame_reader.get_ref() }
+
+    pub fn get_mut(&mut self) -> &mut R { self.frame_reader.get_mut() }
 }
 
 impl<R: AsyncRead + Unpin> PacketReader<R> {

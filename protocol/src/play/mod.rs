@@ -1,8 +1,7 @@
-mod clientbound_player_info_update;
-mod serverbound_chat_session_update;
+mod chat_session_update;
+mod configuration_acknowledged;
+pub mod player_info_update;
 
-pub use clientbound_player_info_update::{
-    ClientboundPlayerInfoUpdate,
-    PlayerAction,
-};
-pub use serverbound_chat_session_update::ServerboundChatSessionUpdate;
+pub use chat_session_update::ChatSessionUpdate;
+pub use configuration_acknowledged::ConfigurationAcknowledged;
+pub use player_info_update::PlayerInfoUpdate;
