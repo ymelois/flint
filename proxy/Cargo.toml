@@ -18,12 +18,13 @@ flate2.workspace = true
 key-exchange.workspace = true
 log.workspace = true
 md5.workspace = true
+miniserde.workspace = true
 parking_lot.workspace = true
 protocol.workspace = true
 reqwest = { workspace = true, features = ["blocking", "json"] }
 sha1.workspace = true
 thiserror.workspace = true
-uuid = { workspace = true, features = ["serde"] }
+uuid.workspace = true
 
 [lints]
 workspace = true

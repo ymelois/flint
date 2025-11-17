@@ -44,7 +44,10 @@ use crate::packet::{
     PacketReader,
     PacketWriter,
 };
-use crate::stage::handshake;
+use crate::stage::{
+    handshake,
+    status,
+};
 
 macro_rules! unwrap_or {
     ($action:expr, $result:expr $(,)?) => {
@@ -187,7 +190,7 @@ fn spawn_reader(
 }
 
 fn handle_clientbound_packet<CW, SW>(
-    _proxy_context: &ProxyContext,
+    proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext<'_, CW, SW>,
     packet: Packet<'static>,
 ) -> Result<()>
@@ -202,7 +205,7 @@ where
             });
         }
         ConnectionStage::Status => {
-            conn_context.client.write_packet(packet)?;
+            status::handle_clientbound_packet(proxy_context, conn_context, packet)?;
         }
         ConnectionStage::Login => {
             conn_context.client.write_packet(packet)?;
@@ -232,7 +235,7 @@ where
             handshake::handle_serverbound_packet(proxy_context, conn_context, packet)?;
         }
         ConnectionStage::Status => {
-            conn_context.server.write_packet(packet)?;
+            status::handle_serverbound_packet(proxy_context, conn_context, packet)?;
         }
         ConnectionStage::Login => {
             conn_context.server.write_packet(packet)?;
