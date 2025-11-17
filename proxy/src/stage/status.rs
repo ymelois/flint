@@ -123,106 +123,10 @@ mod status_response {
         pub sample: Option<Vec<Player>>,
     }
 
-    #[derive(Debug)]
+    #[derive(Debug, Deserialize, Serialize)]
     pub struct Player {
         pub id: Uuid,
         pub name: String,
-    }
-
-    mod player_impl {
-        use std::borrow::Cow;
-
-        use miniserde::{
-            Deserialize,
-            Error,
-            Result,
-            Serialize,
-            de,
-            make_place,
-            ser,
-        };
-        use uuid::Uuid;
-
-        use super::Player;
-
-        impl Deserialize for Player {
-            fn begin(out: &mut Option<Self>) -> &mut dyn de::Visitor {
-                make_place!(Place);
-
-                impl de::Visitor for Place<Player> {
-                    fn map(&mut self) -> Result<Box<dyn de::Map + '_>> {
-                        Ok(Box::new(PlayerBuilder {
-                            out: &mut self.out,
-                            id: None,
-                            name: None,
-                        }))
-                    }
-                }
-
-                struct PlayerBuilder<'de> {
-                    out: &'de mut Option<Player>,
-                    id: Option<String>,
-                    name: Option<String>,
-                }
-
-                impl de::Map for PlayerBuilder<'_> {
-                    fn key(
-                        &mut self,
-                        k: &str,
-                    ) -> Result<&mut dyn de::Visitor> {
-                        match k {
-                            "id" => Ok(Deserialize::begin(&mut self.id)),
-                            "name" => Ok(Deserialize::begin(&mut self.name)),
-                            _ => Err(Error),
-                        }
-                    }
-
-                    fn finish(&mut self) -> Result<()> {
-                        if let Some(id) = self.id.take()
-                            && let Some(name) = self.name.take()
-                        {
-                            *self.out = Some(Player {
-                                id: Uuid::parse_str(&id).map_err(|_| Error)?,
-                                name,
-                            });
-                            Ok(())
-                        } else {
-                            Err(Error)
-                        }
-                    }
-                }
-
-                Place::new(out)
-            }
-        }
-
-        impl Serialize for Player {
-            fn begin(&self) -> ser::Fragment<'_> {
-                struct PlayerSer<'ser> {
-                    id: String,
-                    name: &'ser str,
-                    state: usize,
-                }
-
-                impl ser::Map for PlayerSer<'_> {
-                    fn next(&mut self) -> Option<(Cow<'_, str>, &dyn Serialize)> {
-                        let state = self.state;
-                        self.state += 1;
-                        match state {
-                            0 => Some((Cow::Borrowed("id"), &self.id)),
-                            1 => Some((Cow::Borrowed("name"), &self.name)),
-                            _ => None,
-                        }
-                    }
-                }
-
-                ser::Fragment::Map(Box::new(PlayerSer {
-                    id: self.id.to_string(),
-                    name: &self.name,
-                    state: 0,
-                }))
-            }
-        }
     }
 
     #[derive(Debug, Serialize)]

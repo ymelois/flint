@@ -24,7 +24,7 @@ protocol.workspace = true
 reqwest = { workspace = true, features = ["blocking", "json"] }
 sha1.workspace = true
 thiserror.workspace = true
-uuid.workspace = true
+uuid = { workspace = true, features = ["miniserde"] }
 
 [lints]
 workspace = true

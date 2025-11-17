@@ -41,7 +41,7 @@ reqwest = { version = "0.12.23", default-features = false, features = [
 rsa = "0.9.8"
 sha1 = "0.10.6"
 thiserror = "2.0.16"
-uuid = "1.18.1"
+uuid = { git = "https://github.com/uuid-rs/uuid.git", rev = "refs/pull/846/head" }
 
 [workspace.lints.clippy]
 allow_attributes_without_reason = "deny"
