@@ -2,6 +2,7 @@ mod cli;
 mod context;
 mod error;
 mod frame;
+#[macro_use]
 mod packet;
 mod stage;
 mod util;

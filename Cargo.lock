@@ -1170,7 +1170,9 @@ dependencies = [
 name = "protocol"
 version = "0.1.0"
 dependencies = [
+ "miniserde",
  "thiserror",
+ "uuid",
 ]
 
 [[package]]
@@ -1186,13 +1188,11 @@ dependencies = [
  "key-exchange",
  "log",
  "md5",
- "miniserde",
  "parking_lot",
  "protocol",
  "reqwest",
  "sha1",
  "thiserror",
- "uuid",
 ]
 
 [[package]]
