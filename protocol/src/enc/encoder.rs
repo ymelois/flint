@@ -21,6 +21,10 @@ pub trait Encoder {
         &mut self,
         value: i64,
     );
+    fn encode_i128(
+        &mut self,
+        value: i128,
+    );
     fn encode_u8(
         &mut self,
         value: u8,
@@ -37,6 +41,10 @@ pub trait Encoder {
         &mut self,
         value: u64,
     );
+    fn encode_u128(
+        &mut self,
+        value: u128,
+    );
     fn encode_f32(
         &mut self,
         value: f32,
@@ -47,13 +55,17 @@ pub trait Encoder {
     );
     fn encode_option<T: Encode>(
         &mut self,
-        value: Option<&T>,
+        value: &Option<T>,
     );
     fn encode_prefixed_option<T: Encode>(
         &mut self,
-        value: Option<&T>,
+        value: &Option<T>,
     );
     fn encode_bytes(
+        &mut self,
+        value: &[u8],
+    );
+    fn encode_all_bytes(
         &mut self,
         value: &[u8],
     );

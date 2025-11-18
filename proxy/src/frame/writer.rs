@@ -1,30 +1,37 @@
-use std::io;
+use tokio::io::{
+    AsyncWrite,
+    AsyncWriteExt as _,
+};
 
+use crate::error::Result;
 use crate::frame::Frame;
-use crate::util::WriteExt as _;
+use crate::util::AsyncWriteVarint as _;
 
-pub struct FrameWriter<W: io::Write> {
+pub struct FrameWriter<W> {
     inner: W,
 }
 
-impl<W: io::Write> FrameWriter<W> {
+impl<W> FrameWriter<W> {
     pub fn new(inner: W) -> Self {
         Self {
             inner,
         }
     }
+}
 
-    pub fn write_frame<'frame_ref, F: AsRef<Frame<'frame_ref>>>(
+impl<W: AsyncWrite + Unpin> FrameWriter<W> {
+    pub async fn write_frame<'frame_ref, F: AsRef<Frame<'frame_ref>>>(
         &mut self,
         frame: F,
-    ) -> io::Result<usize> {
+    ) -> Result<usize> {
         let frame = frame.as_ref();
 
         let data = frame.data();
         let mut written_bytes = 0;
 
-        written_bytes += self.inner.write_len(data.len())?;
-        self.inner.write_all(data)?;
+        written_bytes += self.inner.write_len(data.len()).await?;
+        self.inner.write_all(data).await?;
+        self.inner.flush().await?;
 
         Ok(written_bytes + data.len())
     }

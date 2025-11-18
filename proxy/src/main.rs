@@ -7,28 +7,28 @@ mod packet;
 mod stage;
 mod util;
 
-use std::net::{
-    Shutdown,
-    TcpListener,
-    TcpStream,
-};
 use std::sync::Arc;
-use std::{
-    io,
-    thread,
-};
 
 use clap::Parser as _;
-use crossbeam_channel::{
-    Sender,
-    select,
-    unbounded,
+use crypto_stream::{
+    AsyncCryptoReader,
+    AsyncCryptoWriter,
 };
-use crypto_stream::CryptoReader;
 use log::{
+    debug,
+    error,
     info,
     trace,
 };
+use tokio::net::tcp::{
+    OwnedReadHalf,
+    OwnedWriteHalf,
+};
+use tokio::net::{
+    TcpListener,
+    TcpStream,
+};
+use tokio::select;
 
 use crate::cli::Cli;
 use crate::context::{
@@ -42,8 +42,7 @@ use crate::error::{
 };
 use crate::packet::{
     Packet,
-    PacketReader,
-    PacketWriter,
+    PacketChannel,
 };
 use crate::stage::{
     handshake,
@@ -55,32 +54,47 @@ macro_rules! unwrap_or {
         match $result {
             Ok(value) => value,
             Err(err) => {
-                ::log::error!("Unexpected error: {err}");
+                ::log::error!("Unexpected error: {err:?}");
                 $action;
             }
         }
     };
 }
 
-macro_rules! recv_packet {
+macro_rules! unwrap_packet {
     ($result:expr) => {
         match $result {
-            Ok(packet) => packet,
-            Err(err) => match ::crossbeam_channel::TryRecvError::from(err) {
-                ::crossbeam_channel::TryRecvError::Empty => {
-                    ::log::warn!("Receiving packet on an empty channel, retrying...");
-                    continue;
-                }
-                ::crossbeam_channel::TryRecvError::Disconnected => {
-                    ::log::debug!("Channel disconnected");
-                    break;
-                }
-            },
+            Ok((packet, _)) => packet,
+            Err(Error::Io(err)) if err.kind() == ::std::io::ErrorKind::UnexpectedEof => {
+                debug!("Stream closed");
+                break;
+            }
+            Err(err) => {
+                error!("Unexpected error: {err:?}");
+                break;
+            }
         }
     };
 }
 
-fn main() {
+type PacketConnection =
+    PacketChannel<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
+
+trait PacketConnectionExt {
+    fn new(stream: TcpStream) -> Self;
+}
+
+impl PacketConnectionExt for PacketConnection {
+    fn new(stream: TcpStream) -> Self {
+        let (read, write) = stream.into_split();
+        let reader = AsyncCryptoReader::new(read);
+        let writer = AsyncCryptoWriter::new(write);
+        Self::new(reader, writer)
+    }
+}
+
+#[tokio::main]
+async fn main() {
     env_logger::init();
 
     let args = Cli::parse();
@@ -96,109 +110,73 @@ fn main() {
     let proxy_context = ProxyContext::new(server_host, server_port);
     let proxy_context = Arc::new(proxy_context);
 
-    let listener = TcpListener::bind(proxy_addr).expect("Failed to bind to proxy address");
+    let listener = TcpListener::bind(proxy_addr)
+        .await
+        .expect("Failed to bind to proxy address");
 
-    for client in listener.incoming() {
-        let proxy_context = Arc::clone(&proxy_context);
-
-        let client = unwrap_or!(continue, client);
-
-        let client_addr = unwrap_or!(continue, client.peer_addr());
+    while let Ok((client, client_addr)) = listener.accept().await {
         info!("Accepted client connection from {client_addr}");
 
-        let server = unwrap_or!(continue, TcpStream::connect(&server_addr));
+        let proxy_context = Arc::clone(&proxy_context);
+
+        let server = unwrap_or!(continue, TcpStream::connect(&server_addr).await);
 
         unwrap_or!(continue, client.set_nodelay(true));
         unwrap_or!(continue, server.set_nodelay(true));
 
-        let (tx_client, rx_client) = unbounded::<Packet>();
-        let (tx_server, rx_server) = unbounded::<Packet>();
-
-        let client_read = unwrap_or!(continue, client.try_clone());
-        let server_read = unwrap_or!(continue, server.try_clone());
-
-        let client_write = unwrap_or!(continue, client.try_clone());
-        let server_write = unwrap_or!(continue, server.try_clone());
-
-        let client_reader = spawn_reader(client_read, tx_client);
-        let server_reader = spawn_reader(server_read, tx_server);
-
-        thread::spawn(move || {
-            let mut client_write = PacketWriter::new(client_write);
-            let mut server_write = PacketWriter::new(server_write);
+        tokio::spawn(async move {
+            let mut client: PacketConnection = PacketConnectionExt::new(client);
+            let mut server: PacketConnection = PacketConnectionExt::new(server);
 
             let mut connection_stage = ConnectionStage::Handshake;
 
-            let mut connection_context = ConnectionContext::new(
-                &rx_client,
-                &rx_server,
-                &mut client_write,
-                &mut server_write,
-                &mut connection_stage,
-            );
-
             loop {
                 select! {
-                    recv(rx_client) -> r => {
-                        let packet = recv_packet!(r);
+                    r = client.read_packet() => {
+                        let packet = unwrap_packet!(r);
                         trace!("Serverbound: {packet:?}");
                         unwrap_or!(
                             break,
                             handle_serverbound_packet(
                                 &proxy_context,
-                                &mut connection_context,
-                                packet,
-                            ),
+                                ConnectionContext::new(
+                                    &mut client,
+                                    &mut server,
+                                    &mut connection_stage,
+                                ),
+                                &packet,
+                            ).await,
                         );
                     },
-                    recv(rx_server) -> r => {
-                        let packet = recv_packet!(r);
+                    r = server.read_packet() => {
+                        let packet = unwrap_packet!(r);
                         trace!("Clientbound: {packet:?}");
                         unwrap_or!(
                             break,
                             handle_clientbound_packet(
                                 &proxy_context,
-                                &mut connection_context,
-                                packet,
-                            ),
+                                ConnectionContext::new(
+                                    &mut client,
+                                    &mut server,
+                                    &mut connection_stage,
+                                ),
+                                &packet,
+                            ).await,
                         );
                     },
-                };
+                }
             }
-
-            _ = client.shutdown(Shutdown::Both);
-            _ = server.shutdown(Shutdown::Both);
-
-            _ = client_reader.join();
-            _ = server_reader.join();
 
             info!("Closed connection for client {client_addr}");
         });
     }
 }
 
-fn spawn_reader(
-    stream: TcpStream,
-    tx: Sender<Packet<'static>>,
-) -> thread::JoinHandle<()> {
-    thread::spawn(move || {
-        let mut reader = PacketReader::new(CryptoReader::new(stream));
-
-        while let Ok((packet, _)) = reader.read_packet() {
-            _ = tx.send(packet);
-        }
-    })
-}
-
-fn handle_clientbound_packet<CW, SW>(
+async fn handle_clientbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: &mut ConnectionContext<'_, CW, SW>,
-    packet: Packet<'static>,
-) -> Result<()>
-where
-    CW: io::Write,
-    SW: io::Write,
-{
+    conn_context: ConnectionContext<'_>,
+    packet: &Packet<'static>,
+) -> Result<()> {
     match conn_context.stage {
         ConnectionStage::Handshake => {
             return Err(Error::InvalidPacket {
@@ -206,46 +184,42 @@ where
             });
         }
         ConnectionStage::Status => {
-            status::handle_clientbound_packet(proxy_context, conn_context, packet)?;
+            status::handle_clientbound_packet(proxy_context, conn_context, packet).await?;
         }
         ConnectionStage::Login => {
-            conn_context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet).await?;
         }
         ConnectionStage::Configuration => {
-            conn_context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet).await?;
         }
         ConnectionStage::Play => {
-            conn_context.client.write_packet(packet)?;
+            conn_context.client.write_packet(packet).await?;
         }
     }
 
     Ok(())
 }
 
-fn handle_serverbound_packet<CW, SW>(
+async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: &mut ConnectionContext<'_, CW, SW>,
-    packet: Packet<'static>,
-) -> Result<()>
-where
-    CW: io::Write,
-    SW: io::Write,
-{
+    conn_context: ConnectionContext<'_>,
+    packet: &Packet<'static>,
+) -> Result<()> {
     match conn_context.stage {
         ConnectionStage::Handshake => {
-            handshake::handle_serverbound_packet(proxy_context, conn_context, packet)?;
+            handshake::handle_serverbound_packet(proxy_context, conn_context, packet).await?;
         }
         ConnectionStage::Status => {
-            status::handle_serverbound_packet(proxy_context, conn_context, packet)?;
+            status::handle_serverbound_packet(proxy_context, conn_context, packet).await?;
         }
         ConnectionStage::Login => {
-            conn_context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet).await?;
         }
         ConnectionStage::Configuration => {
-            conn_context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet).await?;
         }
         ConnectionStage::Play => {
-            conn_context.server.write_packet(packet)?;
+            conn_context.server.write_packet(packet).await?;
         }
     }
 

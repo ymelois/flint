@@ -1,15 +1,24 @@
-use std::io;
+use std::io::{
+    Error,
+    ErrorKind,
+    Result,
+};
+
+use tokio::io::{
+    AsyncRead,
+    AsyncReadExt as _,
+};
 
 const SEGMENT_MASK: u8 = 0b0111_1111;
 const CONTINUE_MASK: u8 = 0b1000_0000;
 
-pub trait ReadExt: io::Read {
-    fn read_varint(&mut self) -> io::Result<(i32, usize)> {
+pub trait AsyncReadVarint: AsyncRead + Unpin {
+    async fn read_varint(&mut self) -> Result<(i32, usize)> {
         let mut value = 0;
         let mut shift = 0;
         for i in 0..5 {
             let mut buf = [0_u8; 1];
-            self.read_exact(&mut buf)?;
+            self.read_exact(&mut buf).await?;
             let byte = buf[0];
 
             value |= i32::from(byte & SEGMENT_MASK) << shift;
@@ -18,17 +27,14 @@ pub trait ReadExt: io::Read {
             }
             shift += 7;
         }
-        Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "VarInt too long",
-        ))
+        Err(Error::new(ErrorKind::InvalidData, "VarInt too long"))
     }
 
-    fn read_len(&mut self) -> io::Result<(usize, usize)> {
-        let (value, read) = self.read_varint()?;
+    async fn read_len(&mut self) -> Result<(usize, usize)> {
+        let (value, read) = self.read_varint().await?;
         if value < 0 {
-            Err(io::Error::new(
-                io::ErrorKind::InvalidData,
+            Err(Error::new(
+                ErrorKind::InvalidData,
                 "Length cannot be negative",
             ))
         } else {
@@ -37,4 +43,4 @@ pub trait ReadExt: io::Read {
     }
 }
 
-impl<R: io::Read> ReadExt for R {}
+impl<R: AsyncRead + Unpin> AsyncReadVarint for R {}

@@ -1,11 +1,4 @@
-use std::io;
-
-use crossbeam_channel::Receiver;
-
-use crate::packet::{
-    Packet,
-    PacketWriter,
-};
+use crate::PacketConnection;
 
 #[derive(Debug, Clone)]
 pub struct ProxyContext {
@@ -25,15 +18,9 @@ impl ProxyContext {
     }
 }
 
-pub struct ConnectionContext<'conn, CW, SW>
-where
-    CW: io::Write,
-    SW: io::Write,
-{
-    pub rx_client: &'conn Receiver<Packet<'static>>,
-    pub rx_server: &'conn Receiver<Packet<'static>>,
-    pub client: &'conn mut PacketWriter<CW>,
-    pub server: &'conn mut PacketWriter<SW>,
+pub struct ConnectionContext<'conn> {
+    pub client: &'conn mut PacketConnection,
+    pub server: &'conn mut PacketConnection,
     pub stage: &'conn mut ConnectionStage,
 }
 
@@ -46,21 +33,13 @@ pub enum ConnectionStage {
     Play,
 }
 
-impl<'conn, CW, SW> ConnectionContext<'conn, CW, SW>
-where
-    CW: io::Write,
-    SW: io::Write,
-{
+impl<'conn> ConnectionContext<'conn> {
     pub fn new(
-        rx_client: &'conn Receiver<Packet<'static>>,
-        rx_server: &'conn Receiver<Packet<'static>>,
-        client: &'conn mut PacketWriter<CW>,
-        server: &'conn mut PacketWriter<SW>,
+        client: &'conn mut PacketConnection,
+        server: &'conn mut PacketConnection,
         stage: &'conn mut ConnectionStage,
     ) -> Self {
         Self {
-            rx_client,
-            rx_server,
             client,
             server,
             stage,

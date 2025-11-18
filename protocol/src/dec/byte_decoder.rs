@@ -25,6 +25,8 @@ impl<'de> ByteDecoder<'de> {
         }
     }
 
+    fn remaining(&self) -> usize { self.data.len() - self.pos }
+
     fn peek(
         &self,
         n: usize,
@@ -90,6 +92,14 @@ impl Decoder for ByteDecoder<'_> {
         ]))
     }
 
+    fn decode_i128(&mut self) -> Result<i128> {
+        let bytes = self.take(16)?;
+        Ok(i128::from_be_bytes([
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
+        ]))
+    }
+
     fn decode_u8(&mut self) -> Result<u8> {
         let byte = self.take(1)?[0];
         Ok(u8::from_be_bytes([byte]))
@@ -109,6 +119,14 @@ impl Decoder for ByteDecoder<'_> {
         let bytes = self.take(8)?;
         Ok(u64::from_be_bytes([
             bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        ]))
+    }
+
+    fn decode_u128(&mut self) -> Result<u128> {
+        let bytes = self.take(16)?;
+        Ok(u128::from_be_bytes([
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
         ]))
     }
 
@@ -143,6 +161,12 @@ impl Decoder for ByteDecoder<'_> {
 
     fn decode_bytes(&mut self) -> Result<Vec<u8>> {
         let len = self.decode_len()?;
+        let bytes = self.take(len)?;
+        Ok(bytes.to_vec())
+    }
+
+    fn decode_all_bytes(&mut self) -> Result<Vec<u8>> {
+        let len = self.remaining();
         let bytes = self.take(len)?;
         Ok(bytes.to_vec())
     }

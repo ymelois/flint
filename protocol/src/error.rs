@@ -18,5 +18,5 @@ pub enum Error {
 
 impl Error {
     #[must_use]
-    pub fn custom(message: String) -> Self { Error::Message(message) }
+    pub fn custom<S: AsRef<str>>(message: S) -> Self { Error::Message(message.as_ref().to_owned()) }
 }

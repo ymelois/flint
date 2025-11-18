@@ -1,5 +1,3 @@
-use std::io;
-
 use log::debug;
 use protocol::handshake::{
     Handshake,
@@ -24,18 +22,11 @@ use crate::packet::{
 
 impl_packet!(Handshake[ID = 0x00]);
 
-pub fn handle_serverbound_packet<'packet_ref, CW, SW, P>(
+pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: &mut ConnectionContext<CW, SW>,
-    packet: P,
-) -> Result<()>
-where
-    CW: io::Write,
-    SW: io::Write,
-    P: AsRef<Packet<'packet_ref>>,
-{
-    let packet = packet.as_ref();
-
+    conn_context: ConnectionContext<'_>,
+    packet: &Packet<'static>,
+) -> Result<()> {
     match packet.id() {
         Handshake::ID => {
             let mut handshake = Handshake::from_packet(packet)?;
@@ -47,7 +38,10 @@ where
             handshake.server_port = proxy_context.server_port;
             debug!("Corrected: {handshake:?}");
 
-            conn_context.server.write_packet(handshake.to_packet())?;
+            conn_context
+                .server
+                .write_packet(handshake.to_packet())
+                .await?;
 
             match handshake.intent {
                 Intent::Status => {

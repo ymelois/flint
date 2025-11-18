@@ -1,5 +1,5 @@
-mod read_ext;
-mod write_ext;
+mod async_read_varint;
+mod async_write_varint;
 
-pub use read_ext::ReadExt;
-pub use write_ext::WriteExt;
+pub use async_read_varint::AsyncReadVarint;
+pub use async_write_varint::AsyncWriteVarint;

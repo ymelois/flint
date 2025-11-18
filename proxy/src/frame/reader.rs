@@ -1,24 +1,30 @@
-use std::io;
+use tokio::io::{
+    AsyncRead,
+    AsyncReadExt as _,
+};
 
+use crate::error::Result;
 use crate::frame::Frame;
-use crate::util::ReadExt as _;
+use crate::util::AsyncReadVarint as _;
 
-pub struct FrameReader<R: io::Read> {
+pub struct FrameReader<R> {
     inner: R,
 }
 
-impl<R: io::Read> FrameReader<R> {
+impl<R> FrameReader<R> {
     pub fn new(inner: R) -> Self {
         Self {
             inner,
         }
     }
+}
 
-    pub fn read_frame(&mut self) -> io::Result<(Frame<'static>, usize)> {
-        let (len, read) = self.inner.read_len()?;
+impl<R: AsyncRead + Unpin> FrameReader<R> {
+    pub async fn read_frame(&mut self) -> Result<(Frame<'static>, usize)> {
+        let (len, read) = self.inner.read_len().await?;
 
         let mut data = vec![0; len];
-        self.inner.read_exact(&mut data)?;
+        self.inner.read_exact(&mut data).await?;
 
         Ok((Frame::new_owned(data), read + len))
     }

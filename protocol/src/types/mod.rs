@@ -1,3 +1,3 @@
-mod property;
+mod text_component;
 
-pub use property::Property;
+pub use text_component::TextComponent;

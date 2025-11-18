@@ -1,6 +1,8 @@
+mod channel;
 mod reader;
 mod writer;
 
+pub use channel::PacketChannel;
 use protocol::dec::{
     Decode,
     from_bytes,

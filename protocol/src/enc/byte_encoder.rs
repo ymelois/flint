@@ -73,6 +73,14 @@ impl Encoder for ByteEncoder {
             .extend_from_slice(value.to_be_bytes().as_slice());
     }
 
+    fn encode_i128(
+        &mut self,
+        value: i128,
+    ) {
+        self.buffer
+            .extend_from_slice(value.to_be_bytes().as_slice());
+    }
+
     fn encode_u8(
         &mut self,
         value: u8,
@@ -105,6 +113,14 @@ impl Encoder for ByteEncoder {
             .extend_from_slice(value.to_be_bytes().as_slice());
     }
 
+    fn encode_u128(
+        &mut self,
+        value: u128,
+    ) {
+        self.buffer
+            .extend_from_slice(value.to_be_bytes().as_slice());
+    }
+
     fn encode_f32(
         &mut self,
         value: f32,
@@ -123,7 +139,7 @@ impl Encoder for ByteEncoder {
 
     fn encode_option<T: Encode>(
         &mut self,
-        value: Option<&T>,
+        value: &Option<T>,
     ) {
         match value {
             Some(v) => {
@@ -137,7 +153,7 @@ impl Encoder for ByteEncoder {
 
     fn encode_prefixed_option<T: Encode>(
         &mut self,
-        value: Option<&T>,
+        value: &Option<T>,
     ) {
         match value {
             Some(v) => {
@@ -155,6 +171,13 @@ impl Encoder for ByteEncoder {
         value: &[u8],
     ) {
         self.encode_len(value.len());
+        self.buffer.extend_from_slice(value);
+    }
+
+    fn encode_all_bytes(
+        &mut self,
+        value: &[u8],
+    ) {
         self.buffer.extend_from_slice(value);
     }
 
