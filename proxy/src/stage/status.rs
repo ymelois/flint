@@ -1,4 +1,3 @@
-use log::debug;
 use protocol::status::{
     PingRequest,
     PongResponse,
@@ -6,6 +5,7 @@ use protocol::status::{
     StatusResponse,
 };
 use protocol::types::TextComponent;
+use tracing::debug;
 
 use crate::context::{
     ConnectionContext,

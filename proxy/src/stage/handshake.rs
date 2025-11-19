@@ -1,8 +1,8 @@
-use log::debug;
 use protocol::handshake::{
     Handshake,
     Intent,
 };
+use tracing::debug;
 
 use crate::context::{
     ConnectionContext,

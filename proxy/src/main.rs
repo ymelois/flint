@@ -15,12 +15,6 @@ use crypto_stream::{
     AsyncCryptoWriter,
 };
 use key_exchange::KeyExchange;
-use log::{
-    debug,
-    error,
-    info,
-    trace,
-};
 use tokio::net::tcp::{
     OwnedReadHalf,
     OwnedWriteHalf,
@@ -30,6 +24,14 @@ use tokio::net::{
     TcpStream,
 };
 use tokio::select;
+use tracing::{
+    Instrument as _,
+    debug,
+    error,
+    info,
+    trace,
+};
+use tracing_subscriber::EnvFilter;
 
 use crate::cli::Cli;
 use crate::context::{
@@ -53,7 +55,7 @@ macro_rules! unwrap_or {
         match $result {
             Ok(value) => value,
             Err(err) => {
-                ::log::error!("Unexpected error: {err:?}");
+                ::tracing::error!("Unexpected error: {err:?}");
                 $action;
             }
         }
@@ -110,7 +112,7 @@ impl PacketConnectionExt for PacketConnection {
 
 #[tokio::main]
 async fn main() {
-    env_logger::init();
+    init_tracing();
 
     let args = Cli::parse();
 
@@ -138,7 +140,14 @@ async fn main() {
         .expect("Failed to bind to proxy address");
 
     while let Ok((client, client_addr)) = listener.accept().await {
-        info!("Accepted client connection from {client_addr}");
+        let connection_span = tracing::info_span!(
+            "connection",
+            client.addr = %client_addr
+        );
+
+        let enter = connection_span.enter();
+
+        info!("Accepted client connection");
 
         let proxy_context = Arc::clone(&proxy_context);
 
@@ -147,61 +156,78 @@ async fn main() {
         unwrap_or!(continue, client.set_nodelay(true));
         unwrap_or!(continue, server.set_nodelay(true));
 
-        tokio::spawn(async move {
-            let mut client: PacketConnection = PacketConnectionExt::new(client);
-            let mut server: PacketConnection = PacketConnectionExt::new(server);
+        drop(enter);
 
-            let mut connection_stage = ConnectionStage::Handshake;
+        tokio::spawn(
+            async move {
+                let mut client: PacketConnection = PacketConnectionExt::new(client);
+                let mut server: PacketConnection = PacketConnectionExt::new(server);
 
-            let mut player_context = PlayerContext {
-                name: None,
-                online_uuid: None,
-                offline_uuid: None,
-                properties: None,
-            };
+                let mut connection_stage = ConnectionStage::Handshake;
 
-            loop {
-                select! {
-                    r = client.read_packet() => {
-                        let packet = unwrap_packet!(r);
-                        trace!("Serverbound: {packet:?}");
-                        unwrap_or!(
-                            break,
-                            handle_serverbound_packet(
-                                &proxy_context,
-                                ConnectionContext {
-                                    client: &mut client,
-                                    server: &mut server,
-                                    stage: &mut connection_stage,
-                                },
-                                &mut player_context,
-                                &packet,
-                            ).await,
-                        );
-                    },
-                    r = server.read_packet() => {
-                        let packet = unwrap_packet!(r);
-                        trace!("Clientbound: {packet:?}");
-                        unwrap_or!(
-                            break,
-                            handle_clientbound_packet(
-                                &proxy_context,
-                                ConnectionContext {
-                                    client: &mut client,
-                                    server: &mut server,
-                                    stage: &mut connection_stage,
-                                },
-                                &mut player_context,
-                                &packet,
-                            ).await,
-                        );
-                    },
+                let mut player_context = PlayerContext {
+                    name: None,
+                    online_uuid: None,
+                    offline_uuid: None,
+                    properties: None,
+                };
+
+                loop {
+                    select! {
+                        r = client.read_packet() => {
+                            let packet = unwrap_packet!(r);
+                            trace!("Serverbound: {packet:?}");
+                            unwrap_or!(
+                                break,
+                                handle_serverbound_packet(
+                                    &proxy_context,
+                                    ConnectionContext {
+                                        client: &mut client,
+                                        server: &mut server,
+                                        stage: &mut connection_stage,
+                                    },
+                                    &mut player_context,
+                                    &packet,
+                                ).await,
+                            );
+                        },
+                        r = server.read_packet() => {
+                            let packet = unwrap_packet!(r);
+                            trace!("Clientbound: {packet:?}");
+                            unwrap_or!(
+                                break,
+                                handle_clientbound_packet(
+                                    &proxy_context,
+                                    ConnectionContext {
+                                        client: &mut client,
+                                        server: &mut server,
+                                        stage: &mut connection_stage,
+                                    },
+                                    &mut player_context,
+                                    &packet,
+                                ).await,
+                            );
+                        },
+                    }
                 }
-            }
 
-            info!("Closed connection for client {client_addr}");
-        });
+                info!("Closed connection for client");
+            }
+            .instrument(connection_span),
+        );
     }
+}
+
+fn init_tracing() {
+    let env_filter = EnvFilter::builder()
+        .with_default_directive("proxy=info".parse().expect("malformed directive"))
+        .from_env_lossy();
+
+    tracing_subscriber::fmt()
+        .with_env_filter(env_filter)
+        .with_target(true)
+        .with_ansi(true)
+        .init();
 }
 
 async fn handle_clientbound_packet(

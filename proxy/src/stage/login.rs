@@ -1,4 +1,3 @@
-use log::debug;
 use protocol::login::{
     ClientboundHello,
     CookieRequest,
@@ -13,6 +12,7 @@ use protocol::login::{
     ServerboundHello,
 };
 use protocol::types::TextComponent;
+use tracing::debug;
 
 use crate::PacketConnectionExt as _;
 use crate::context::{

@@ -1,8 +1,8 @@
-use log::debug;
 use protocol::configuration::{
     ClientInformation,
     ServerboundFinishConfiguration,
 };
+use tracing::debug;
 
 use crate::context::{
     ConnectionContext,

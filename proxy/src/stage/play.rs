@@ -1,10 +1,10 @@
-use log::debug;
 use protocol::play::player_info_update::PlayerAction;
 use protocol::play::{
     ChatSessionUpdate,
     ConfigurationAcknowledged,
     PlayerInfoUpdate,
 };
+use tracing::debug;
 
 use crate::context::{
     ConnectionContext,
@@ -55,6 +55,7 @@ pub async fn handle_clientbound_packet(
                     }
                 }
             }
+            debug!("Sending: {player_info_update:?}");
 
             conn_context
                 .client

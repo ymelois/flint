@@ -13,10 +13,8 @@ async-compression = { workspace = true, features = ["tokio", "zlib"] }
 clap = { workspace = true, features = ["derive", "env"] }
 crossbeam-channel.workspace = true
 crypto-stream.workspace = true
-env_logger.workspace = true
 fastrand.workspace = true
 key-exchange.workspace = true
-log.workspace = true
 md5.workspace = true
 miniserde.workspace = true
 parking_lot.workspace = true
@@ -25,6 +23,8 @@ reqwest = { workspace = true, features = ["json"] }
 sha1.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["full"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
 uuid = { workspace = true, features = ["miniserde"] }
 
 [lints]
