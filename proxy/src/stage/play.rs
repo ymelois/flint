@@ -1,4 +1,3 @@
-use protocol::play::player_info_update::PlayerAction;
 use protocol::play::{
     ChatSessionUpdate,
     ConfigurationAcknowledged,
@@ -45,13 +44,8 @@ pub async fn handle_clientbound_packet(
                 if player.uuid == player_offline_uuid {
                     player.uuid = player_online_uuid;
 
-                    for action in &mut player.actions {
-                        if let PlayerAction::AddPlayer {
-                            property, ..
-                        } = action
-                        {
-                            property.extend_from_slice(player_properties);
-                        }
+                    if let Some(add_player) = &mut player.actions.add_player {
+                        add_player.property.extend_from_slice(player_properties);
                     }
                 }
             }

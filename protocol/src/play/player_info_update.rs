@@ -55,7 +55,7 @@ impl Encode for PlayerInfoUpdate {
 #[derive(Debug)]
 pub struct Player {
     pub uuid: Uuid,
-    pub actions: Vec<PlayerAction>,
+    pub actions: PlayerActions,
 }
 
 impl Player {
@@ -65,7 +65,7 @@ impl Player {
     ) -> Result<Self> {
         Ok(Self {
             uuid: Uuid::decode(decoder)?,
-            actions: PlayerAction::decode_all(decoder, action_bit_set)?,
+            actions: PlayerActions::decode(decoder, action_bit_set)?,
         })
     }
 }
@@ -76,150 +76,250 @@ impl Encode for Player {
         encoder: &mut E,
     ) {
         self.uuid.encode(encoder);
-        for action in &self.actions {
-            action.encode(encoder);
-        }
+        self.actions.encode(encoder);
     }
 }
 
 #[derive(Debug)]
-pub enum PlayerAction {
-    AddPlayer {
-        name: String,
-        property: Vec<Property>,
-    },
-    InitializeChat {
-        data: Option<Data>,
-    },
-    UpdateGameMode {
-        game_mode: i32,
-    },
-    UpdateListed {
-        listed: bool,
-    },
-    UpdateLatency {
-        ping: i32,
-    },
-    UpdateDisplayName {
-        display_name: Option<TextComponent>,
-    },
-    UpdateListPriority {
-        priority: i32,
-    },
-    UpdateHat {
-        visible: bool,
-    },
+pub struct PlayerActions {
+    pub add_player: Option<AddPlayer>,
+    pub initialize_chat: Option<InitializeChat>,
+    pub update_game_mode: Option<UpdateGameMode>,
+    pub update_listed: Option<UpdateListed>,
+    pub update_latency: Option<UpdateLatency>,
+    pub update_display_name: Option<UpdateDisplayName>,
+    pub update_list_priority: Option<UpdateListPriority>,
+    pub update_hat: Option<UpdateHat>,
 }
 
-impl PlayerAction {
-    fn decode_all<D: Decoder>(
+impl PlayerActions {
+    fn decode<D: Decoder>(
         decoder: &mut D,
         action_bit_set: u8,
-    ) -> Result<Vec<Self>> {
-        let mut actions = Vec::with_capacity(action_bit_set.count_ones() as usize);
-
-        if action_bit_set & 0x01 != 0 {
-            actions.push(Self::AddPlayer {
-                name: decoder.decode_string()?,
-                property: decoder.decode_vec()?,
-            });
+    ) -> Result<Self> {
+        macro_rules! decode_if {
+            ($mask:expr, $result:expr) => {
+                if action_bit_set & $mask != 0 {
+                    Some($result?)
+                } else {
+                    None
+                }
+            };
         }
 
-        if action_bit_set & 0x02 != 0 {
-            actions.push(Self::InitializeChat {
-                data: decoder.decode_prefixed_option()?,
-            });
-        }
-
-        if action_bit_set & 0x04 != 0 {
-            actions.push(Self::UpdateGameMode {
-                game_mode: decoder.decode_varint()?,
-            });
-        }
-
-        if action_bit_set & 0x08 != 0 {
-            actions.push(Self::UpdateListed {
-                listed: decoder.decode_bool()?,
-            });
-        }
-
-        if action_bit_set & 0x10 != 0 {
-            actions.push(Self::UpdateLatency {
-                ping: decoder.decode_varint()?,
-            });
-        }
-
-        if action_bit_set & 0x20 != 0 {
-            actions.push(Self::UpdateDisplayName {
-                display_name: decoder.decode_prefixed_option()?,
-            });
-        }
-
-        if action_bit_set & 0x40 != 0 {
-            actions.push(Self::UpdateListPriority {
-                priority: decoder.decode_varint()?,
-            });
-        }
-
-        if action_bit_set & 0x80 != 0 {
-            actions.push(Self::UpdateHat {
-                visible: decoder.decode_bool()?,
-            });
-        }
-
-        Ok(actions)
+        Ok(Self {
+            add_player: decode_if!(0x01, AddPlayer::decode(decoder)),
+            initialize_chat: decode_if!(0x02, InitializeChat::decode(decoder)),
+            update_game_mode: decode_if!(0x04, UpdateGameMode::decode(decoder)),
+            update_listed: decode_if!(0x08, UpdateListed::decode(decoder)),
+            update_latency: decode_if!(0x10, UpdateLatency::decode(decoder)),
+            update_display_name: decode_if!(0x20, UpdateDisplayName::decode(decoder)),
+            update_list_priority: decode_if!(0x40, UpdateListPriority::decode(decoder)),
+            update_hat: decode_if!(0x80, UpdateHat::decode(decoder)),
+        })
     }
 }
 
-impl Encode for PlayerAction {
+impl Encode for PlayerActions {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
     ) {
-        match self {
-            Self::AddPlayer {
-                name,
-                property,
-            } => {
-                encoder.encode_str(name);
-                encoder.encode_array(property);
-            }
-            Self::InitializeChat {
-                data,
-            } => {
-                encoder.encode_prefixed_option(data);
-            }
-            Self::UpdateGameMode {
-                game_mode,
-            } => {
-                encoder.encode_varint(*game_mode);
-            }
-            Self::UpdateListed {
-                listed,
-            } => {
-                encoder.encode_bool(*listed);
-            }
-            Self::UpdateLatency {
-                ping,
-            } => {
-                encoder.encode_varint(*ping);
-            }
-            Self::UpdateDisplayName {
-                display_name,
-            } => {
-                encoder.encode_prefixed_option(display_name);
-            }
-            Self::UpdateListPriority {
-                priority,
-            } => {
-                encoder.encode_varint(*priority);
-            }
-            Self::UpdateHat {
-                visible,
-            } => {
-                encoder.encode_bool(*visible);
-            }
+        macro_rules! encode_if {
+            ($option:expr) => {
+                if let Some(value) = $option {
+                    value.encode(encoder);
+                }
+            };
         }
+
+        encode_if!(&self.add_player);
+        encode_if!(&self.initialize_chat);
+        encode_if!(&self.update_game_mode);
+        encode_if!(&self.update_listed);
+        encode_if!(&self.update_latency);
+        encode_if!(&self.update_display_name);
+        encode_if!(&self.update_list_priority);
+        encode_if!(&self.update_hat);
+    }
+}
+
+#[derive(Debug)]
+pub struct AddPlayer {
+    pub name: String,
+    pub property: Vec<Property>,
+}
+
+impl Decode for AddPlayer {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            name: decoder.decode_string()?,
+            property: decoder.decode_vec()?,
+        })
+    }
+}
+
+impl Encode for AddPlayer {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.name);
+        encoder.encode_array(&self.property);
+    }
+}
+
+#[derive(Debug)]
+pub struct InitializeChat {
+    pub data: Option<Data>,
+}
+
+impl Decode for InitializeChat {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            data: decoder.decode_prefixed_option()?,
+        })
+    }
+}
+
+impl Encode for InitializeChat {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_prefixed_option(&self.data);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateGameMode {
+    pub game_mode: i32,
+}
+
+impl Decode for UpdateGameMode {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            game_mode: decoder.decode_varint()?,
+        })
+    }
+}
+
+impl Encode for UpdateGameMode {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_varint(self.game_mode);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateListed {
+    pub listed: bool,
+}
+
+impl Decode for UpdateListed {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            listed: decoder.decode_bool()?,
+        })
+    }
+}
+
+impl Encode for UpdateListed {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_bool(self.listed);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateLatency {
+    pub ping: i32,
+}
+
+impl Decode for UpdateLatency {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            ping: decoder.decode_varint()?,
+        })
+    }
+}
+
+impl Encode for UpdateLatency {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_varint(self.ping);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateDisplayName {
+    pub display_name: Option<TextComponent>,
+}
+
+impl Decode for UpdateDisplayName {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            display_name: decoder.decode_prefixed_option()?,
+        })
+    }
+}
+
+impl Encode for UpdateDisplayName {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_prefixed_option(&self.display_name);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateListPriority {
+    pub priority: i32,
+}
+
+impl Decode for UpdateListPriority {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            priority: decoder.decode_varint()?,
+        })
+    }
+}
+
+impl Encode for UpdateListPriority {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_varint(self.priority);
+    }
+}
+
+#[derive(Debug)]
+pub struct UpdateHat {
+    pub visible: bool,
+}
+
+impl Decode for UpdateHat {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            visible: decoder.decode_bool()?,
+        })
+    }
+}
+
+impl Encode for UpdateHat {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_bool(self.visible);
     }
 }
 
