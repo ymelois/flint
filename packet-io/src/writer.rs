@@ -1,18 +1,20 @@
-use std::io::Cursor;
+use std::io::{
+    Cursor,
+    Result,
+};
 
 use async_compression::tokio::write::ZlibEncoder;
+use frame_io::{
+    Frame,
+    FrameWriter,
+};
+use io_ext::AsyncWriteVarint as _;
 use tokio::io::{
     AsyncWrite,
     AsyncWriteExt as _,
 };
 
-use crate::error::Result;
-use crate::frame::{
-    Frame,
-    FrameWriter,
-};
-use crate::packet::Packet;
-use crate::util::AsyncWriteVarint as _;
+use super::Packet;
 
 pub struct PacketWriter<W> {
     frame_writer: FrameWriter<W>,

@@ -2,7 +2,10 @@
 resolver = "3"
 members = [
   "crypto-stream",
+  "frame-io",
+  "io-ext",
   "key-exchange",
+  "packet-io",
   "protocol",
   "proxy",
 ]
@@ -24,9 +27,12 @@ clap = "4.5.46"
 crossbeam-channel = "0.5.15"
 crypto-stream = { path = "crypto-stream" }
 fastrand = "2.1.1"
+frame-io = { path = "frame-io" }
+io-ext = { path = "io-ext" }
 key-exchange = { path = "key-exchange" }
 md5 = "0.8.0"
 miniserde = "0.1.43"
+packet-io = { path = "packet-io" }
 parking_lot = "0.12.4"
 protocol = { path = "protocol" }
 rand = "0.8.5"

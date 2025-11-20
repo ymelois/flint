@@ -1,11 +1,12 @@
+use std::io::Result;
+
+use io_ext::AsyncReadVarint as _;
 use tokio::io::{
     AsyncRead,
     AsyncReadExt as _,
 };
 
-use crate::error::Result;
-use crate::frame::Frame;
-use crate::util::AsyncReadVarint as _;
+use super::Frame;
 
 pub struct FrameReader<R> {
     inner: R,

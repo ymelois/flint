@@ -1,3 +1,7 @@
+use packet_io::{
+    Packet,
+    PacketId as _,
+};
 use protocol::login::{
     ClientboundHello,
     CookieRequest,
@@ -14,7 +18,7 @@ use protocol::login::{
 use protocol::types::TextComponent;
 use tracing::debug;
 
-use crate::PacketConnectionExt as _;
+use crate::PacketDuplexExt as _;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
@@ -27,8 +31,6 @@ use crate::error::{
 };
 use crate::packet::{
     FromPacket as _,
-    Packet,
-    PacketId as _,
     ToPacket as _,
 };
 use crate::util::{
@@ -36,13 +38,6 @@ use crate::util::{
     calc_server_id_hash,
     verify_session,
 };
-
-impl_packet!(LoginDisconnect[ID = 0x00]);
-impl_packet!(ClientboundHello[ID = 0x01]);
-impl_packet!(LoginFinished[ID = 0x02]);
-impl_packet!(LoginCompression[ID = 0x03]);
-impl_packet!(CustomQuery[ID = 0x04]);
-impl_packet!(CookieRequest[ID = 0x05]);
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
@@ -129,12 +124,6 @@ pub async fn handle_clientbound_packet(
     }
     Ok(())
 }
-
-impl_packet!(ServerboundHello[ID = 0x00]);
-impl_packet!(Key[ID = 0x01]);
-impl_packet!(CustomQueryAnswer[ID = 0x02]);
-impl_packet!(LoginAcknowledged[ID = 0x03]);
-impl_packet!(CookieResponse[ID = 0x04]);
 
 pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,

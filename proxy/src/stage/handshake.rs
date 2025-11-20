@@ -1,3 +1,7 @@
+use packet_io::{
+    Packet,
+    PacketId as _,
+};
 use protocol::handshake::{
     Handshake,
     Intent,
@@ -16,12 +20,8 @@ use crate::error::{
 };
 use crate::packet::{
     FromPacket as _,
-    Packet,
-    PacketId as _,
     ToPacket as _,
 };
-
-impl_packet!(Handshake[ID = 0x00]);
 
 pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,

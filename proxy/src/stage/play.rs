@@ -1,3 +1,7 @@
+use packet_io::{
+    Packet,
+    PacketId as _,
+};
 use protocol::play::{
     ChatSessionUpdate,
     ConfigurationAcknowledged,
@@ -17,12 +21,8 @@ use crate::error::{
 };
 use crate::packet::{
     FromPacket as _,
-    Packet,
-    PacketId as _,
     ToPacket as _,
 };
-
-impl_packet!(PlayerInfoUpdate[ID = 0x3F]);
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
@@ -68,9 +68,6 @@ pub async fn handle_clientbound_packet(
 
     Ok(())
 }
-
-impl_packet!(ChatSessionUpdate[ID = 0x09]);
-impl_packet!(ConfigurationAcknowledged[ID = 0x0F]);
 
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,

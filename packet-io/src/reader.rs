@@ -1,15 +1,17 @@
-use std::io::Cursor;
+use std::io::{
+    Cursor,
+    Result,
+};
 
 use async_compression::tokio::bufread::ZlibDecoder;
+use frame_io::FrameReader;
+use io_ext::AsyncReadVarint as _;
 use tokio::io::{
     AsyncRead,
     AsyncReadExt as _,
 };
 
-use crate::error::Result;
-use crate::frame::FrameReader;
-use crate::packet::Packet;
-use crate::util::AsyncReadVarint as _;
+use super::Packet;
 
 pub struct PacketReader<R> {
     frame_reader: FrameReader<R>,

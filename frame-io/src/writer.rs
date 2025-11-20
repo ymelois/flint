@@ -1,11 +1,12 @@
+use std::io::Result;
+
+use io_ext::AsyncWriteVarint as _;
 use tokio::io::{
     AsyncWrite,
     AsyncWriteExt as _,
 };
 
-use crate::error::Result;
-use crate::frame::Frame;
-use crate::util::AsyncWriteVarint as _;
+use super::Frame;
 
 pub struct FrameWriter<W> {
     inner: W,

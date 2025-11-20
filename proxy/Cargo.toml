@@ -17,6 +17,7 @@ fastrand.workspace = true
 key-exchange.workspace = true
 md5.workspace = true
 miniserde.workspace = true
+packet-io.workspace = true
 parking_lot.workspace = true
 protocol.workspace = true
 reqwest = { workspace = true, features = ["json"] }

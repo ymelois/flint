@@ -11,18 +11,21 @@ pub enum Frame<'frame_ref> {
 }
 
 impl<'frame_ref> Frame<'frame_ref> {
+    #[must_use]
     pub fn new_ref(data: &'frame_ref [u8]) -> Self {
         Self::Ref {
             data,
         }
     }
 
+    #[must_use]
     pub fn new_owned(data: Vec<u8>) -> Self {
         Self::Owned {
             data,
         }
     }
 
+    #[must_use]
     pub fn data(&self) -> &[u8] {
         match self {
             Frame::Ref {

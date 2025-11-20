@@ -1,3 +1,7 @@
+use packet_io::{
+    Packet,
+    PacketId as _,
+};
 use protocol::status::{
     PingRequest,
     PongResponse,
@@ -18,13 +22,8 @@ use crate::error::{
 };
 use crate::packet::{
     FromPacket as _,
-    Packet,
-    PacketId as _,
     ToPacket as _,
 };
-
-impl_packet!(StatusResponse[ID = 0x00]);
-impl_packet!(PongResponse[ID = 0x01]);
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
@@ -83,9 +82,6 @@ pub async fn handle_clientbound_packet(
 
     Ok(())
 }
-
-impl_packet!(StatusRequest[ID = 0x00]);
-impl_packet!(PingRequest[ID = 0x01]);
 
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,

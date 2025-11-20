@@ -1,21 +1,22 @@
+use std::io::Result;
+
 use tokio::io::{
     AsyncRead,
     AsyncWrite,
 };
 
 use super::{
+    Packet,
     PacketReader,
     PacketWriter,
 };
-use crate::error::Result;
-use crate::packet::Packet;
 
-pub struct PacketChannel<R, W> {
+pub struct PacketDuplex<R, W> {
     pub reader: PacketReader<R>,
     pub writer: PacketWriter<W>,
 }
 
-impl<R, W> PacketChannel<R, W> {
+impl<R, W> PacketDuplex<R, W> {
     pub fn new(
         reader: R,
         writer: W,
@@ -40,7 +41,7 @@ impl<R, W> PacketChannel<R, W> {
     }
 }
 
-impl<R, W> PacketChannel<R, W>
+impl<R, W> PacketDuplex<R, W>
 where
     R: AsyncRead + Unpin,
 {
@@ -49,7 +50,7 @@ where
     }
 }
 
-impl<R, W> PacketChannel<R, W>
+impl<R, W> PacketDuplex<R, W>
 where
     W: AsyncWrite + Unpin,
 {

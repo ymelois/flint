@@ -1,3 +1,7 @@
+use packet_io::{
+    Packet,
+    PacketId as _,
+};
 use protocol::configuration::{
     ClientInformation,
     ServerboundFinishConfiguration,
@@ -14,13 +18,7 @@ use crate::error::{
     Error,
     Result,
 };
-use crate::packet::{
-    FromPacket as _,
-    Packet,
-    PacketId as _,
-};
-
-impl_packet!(ClientInformation[ID = 0x00]);
+use crate::packet::FromPacket as _;
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
@@ -47,8 +45,6 @@ pub async fn handle_clientbound_packet(
 
     Ok(())
 }
-
-impl_packet!(ServerboundFinishConfiguration[ID = 0x03]);
 
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,

@@ -19,6 +19,8 @@ pub struct Handshake {
     pub intent: Intent,
 }
 
+packet_io::impl_packet_id!(Handshake, 0x00);
+
 impl Decode for Handshake {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {

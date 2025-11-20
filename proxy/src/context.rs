@@ -2,7 +2,7 @@ use key_exchange::KeyExchange;
 use protocol::login::login_finished::Property;
 use uuid::Uuid;
 
-use crate::PacketConnection;
+use crate::PacketDuplex;
 use crate::error::{
     Error,
     Result,
@@ -17,8 +17,8 @@ pub struct ProxyContext {
 }
 
 pub struct ConnectionContext<'conn> {
-    pub client: &'conn mut PacketConnection,
-    pub server: &'conn mut PacketConnection,
+    pub client: &'conn mut PacketDuplex,
+    pub server: &'conn mut PacketDuplex,
     pub stage: &'conn mut ConnectionStage,
 }
 

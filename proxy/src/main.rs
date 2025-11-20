@@ -1,7 +1,6 @@
 mod cli;
 mod context;
 mod error;
-mod frame;
 #[macro_use]
 mod packet;
 mod stage;
@@ -15,6 +14,7 @@ use crypto_stream::{
     AsyncCryptoWriter,
 };
 use key_exchange::KeyExchange;
+use packet_io::Packet;
 use tokio::net::tcp::{
     OwnedReadHalf,
     OwnedWriteHalf,
@@ -44,10 +44,6 @@ use crate::error::{
     Error,
     Result,
 };
-use crate::packet::{
-    Packet,
-    PacketChannel,
-};
 use crate::util::generate_verify_token;
 
 macro_rules! unwrap_or {
@@ -66,7 +62,7 @@ macro_rules! unwrap_packet {
     ($result:expr) => {
         match $result {
             Ok((packet, _)) => packet,
-            Err(Error::Io(err)) if err.kind() == ::std::io::ErrorKind::UnexpectedEof => {
+            Err(err) if err.kind() == ::std::io::ErrorKind::UnexpectedEof => {
                 debug!("Stream closed");
                 break;
             }
@@ -78,19 +74,19 @@ macro_rules! unwrap_packet {
     };
 }
 
-type PacketConnection =
-    PacketChannel<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
+type PacketDuplex =
+    packet_io::PacketDuplex<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
 
-trait PacketConnectionExt {
-    fn new(stream: TcpStream) -> Self;
+trait PacketDuplexExt {
+    fn from_stream(stream: TcpStream) -> Self;
     fn enable_encryption(
         &mut self,
         shared_secret: &[u8; 16],
     );
 }
 
-impl PacketConnectionExt for PacketConnection {
-    fn new(stream: TcpStream) -> Self {
+impl PacketDuplexExt for PacketDuplex {
+    fn from_stream(stream: TcpStream) -> Self {
         let (read, write) = stream.into_split();
         let reader = AsyncCryptoReader::new(read);
         let writer = AsyncCryptoWriter::new(write);
@@ -160,8 +156,8 @@ async fn main() {
 
         tokio::spawn(
             async move {
-                let mut client: PacketConnection = PacketConnectionExt::new(client);
-                let mut server: PacketConnection = PacketConnectionExt::new(server);
+                let mut client = PacketDuplex::from_stream(client);
+                let mut server = PacketDuplex::from_stream(server);
 
                 let mut connection_stage = ConnectionStage::Handshake;
 
