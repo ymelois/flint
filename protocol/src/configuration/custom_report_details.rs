@@ -1,0 +1,56 @@
+use crate::dec::{
+    Decode,
+    Decoder,
+};
+use crate::enc::{
+    Encode,
+    Encoder,
+};
+use crate::error::Result;
+
+#[derive(Debug)]
+pub struct CustomReportDetails {
+    pub details: Vec<Detail>,
+}
+
+impl Decode for CustomReportDetails {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            details: decoder.decode_vec()?,
+        })
+    }
+}
+
+impl Encode for CustomReportDetails {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_array(&self.details);
+    }
+}
+
+#[derive(Debug)]
+pub struct Detail {
+    pub title: String,
+    pub description: String,
+}
+
+impl Decode for Detail {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            title: decoder.decode_string()?,
+            description: decoder.decode_string()?,
+        })
+    }
+}
+
+impl Encode for Detail {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.title);
+        encoder.encode_str(&self.description);
+    }
+}

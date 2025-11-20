@@ -3,8 +3,27 @@ use packet_io::{
     PacketId as _,
 };
 use protocol::configuration::{
+    ClearDialog,
     ClientInformation,
+    ClientboundFinishConfiguration,
+    CookieRequest,
+    CustomPayload,
+    CustomReportDetails,
+    Disconnect,
+    KeepAlive,
+    Ping,
+    RegistryData,
+    ResetChat,
+    ResourcePackPop,
+    ResourcePackPush,
+    SelectKnownPacks,
+    ServerLinks,
     ServerboundFinishConfiguration,
+    ShowDialog,
+    StoreCookie,
+    Transfer,
+    UpdateEnabledFeatures,
+    UpdateTags,
 };
 use tracing::debug;
 
@@ -20,6 +39,10 @@ use crate::error::{
 };
 use crate::packet::FromPacket as _;
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "Large match statement for packet handling"
+)]
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
     conn_context: ConnectionContext<'_>,
@@ -27,7 +50,119 @@ pub async fn handle_clientbound_packet(
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {
-        ..=0x12 => {
+        CookieRequest::ID => {
+            let cookie_request = CookieRequest::from_packet(packet)?;
+            debug!("Received: {cookie_request:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        CustomPayload::ID => {
+            let custom_payload = CustomPayload::from_packet(packet)?;
+            debug!("Received: {custom_payload:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        Disconnect::ID => {
+            let disconnect = Disconnect::from_packet(packet)?;
+            debug!("Received: {disconnect:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ClientboundFinishConfiguration::ID => {
+            let clientbound_finish_configuration =
+                ClientboundFinishConfiguration::from_packet(packet)?;
+            debug!("Received: {clientbound_finish_configuration:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        KeepAlive::ID => {
+            let keep_alive = KeepAlive::from_packet(packet)?;
+            debug!("Received: {keep_alive:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        Ping::ID => {
+            let ping = Ping::from_packet(packet)?;
+            debug!("Received: {ping:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ResetChat::ID => {
+            let reset_chat = ResetChat::from_packet(packet)?;
+            debug!("Received: {reset_chat:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        RegistryData::ID => {
+            let registry_data = RegistryData::from_packet(packet)?;
+            debug!("Received: {registry_data:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ResourcePackPop::ID => {
+            let resource_pack_pop = ResourcePackPop::from_packet(packet)?;
+            debug!("Received: {resource_pack_pop:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ResourcePackPush::ID => {
+            let resource_pack_push = ResourcePackPush::from_packet(packet)?;
+            debug!("Received: {resource_pack_push:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        StoreCookie::ID => {
+            let store_cookie = StoreCookie::from_packet(packet)?;
+            debug!("Received: {store_cookie:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        Transfer::ID => {
+            let transfer = Transfer::from_packet(packet)?;
+            debug!("Received: {transfer:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        UpdateEnabledFeatures::ID => {
+            let update_enabled_features = UpdateEnabledFeatures::from_packet(packet)?;
+            debug!("Received: {update_enabled_features:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        UpdateTags::ID => {
+            let update_tags = UpdateTags::from_packet(packet)?;
+            debug!("Received: {update_tags:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        SelectKnownPacks::ID => {
+            let select_known_packs = SelectKnownPacks::from_packet(packet)?;
+            debug!("Received: {select_known_packs:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        CustomReportDetails::ID => {
+            let custom_report_details = CustomReportDetails::from_packet(packet)?;
+            debug!("Received: {custom_report_details:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ServerLinks::ID => {
+            let server_links = ServerLinks::from_packet(packet)?;
+            debug!("Received: {server_links:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ClearDialog::ID => {
+            let clear_dialog = ClearDialog::from_packet(packet)?;
+            debug!("Received: {clear_dialog:?}");
+
+            conn_context.client.write_packet(packet).await?;
+        }
+        ShowDialog::ID => {
+            let show_dialog = ShowDialog::from_packet(packet)?;
+            debug!("Received: {show_dialog:?}");
+
             conn_context.client.write_packet(packet).await?;
         }
         _ => {

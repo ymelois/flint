@@ -1,0 +1,83 @@
+use crate::dec::{
+    Decode,
+    Decoder,
+};
+use crate::enc::{
+    Encode,
+    Encoder,
+};
+use crate::error::Result;
+
+#[derive(Debug)]
+pub struct UpdateTags {
+    pub tags: Vec<Tags>,
+}
+
+impl Decode for UpdateTags {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            tags: decoder.decode_vec()?,
+        })
+    }
+}
+
+impl Encode for UpdateTags {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_array(&self.tags);
+    }
+}
+
+#[derive(Debug)]
+pub struct Tags {
+    pub registry: String,
+    pub tags: Vec<Tag>,
+}
+
+impl Decode for Tags {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            registry: decoder.decode_string()?,
+            tags: decoder.decode_vec()?,
+        })
+    }
+}
+
+impl Encode for Tags {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.registry);
+        encoder.encode_array(&self.tags);
+    }
+}
+
+#[derive(Debug)]
+pub struct Tag {
+    pub name: String,
+    pub entries: Vec<i32>,
+}
+
+impl Decode for Tag {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+        Ok(Self {
+            name: decoder.decode_string()?,
+            entries: decoder.decode_vec_with(D::decode_varint)?,
+        })
+    }
+}
+
+impl Encode for Tag {
+    fn encode<E: Encoder>(
+        &self,
+        encoder: &mut E,
+    ) {
+        encoder.encode_str(&self.name);
+        encoder.encode_array_with(&self.entries, |encoder, value| {
+            encoder.encode_varint(*value);
+        });
+    }
+}

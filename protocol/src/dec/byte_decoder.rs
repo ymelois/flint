@@ -180,6 +180,21 @@ impl Decoder for ByteDecoder<'_> {
         Ok(vec)
     }
 
+    fn decode_vec_with<T, F>(
+        &mut self,
+        mut f: F,
+    ) -> Result<Vec<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>,
+    {
+        let len = self.decode_len()?;
+        let mut vec = Vec::with_capacity(len);
+        for _ in 0..len {
+            vec.push(f(self)?);
+        }
+        Ok(vec)
+    }
+
     fn decode_string(&mut self) -> Result<String> {
         let len = self.decode_len()?;
         let bytes = self.take(len)?;

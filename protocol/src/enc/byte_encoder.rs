@@ -191,6 +191,19 @@ impl Encoder for ByteEncoder {
         }
     }
 
+    fn encode_array_with<T, F>(
+        &mut self,
+        value: &[T],
+        mut f: F,
+    ) where
+        F: FnMut(&mut Self, &T),
+    {
+        self.encode_len(value.len());
+        for item in value {
+            f(self, item);
+        }
+    }
+
     fn encode_str(
         &mut self,
         value: &str,

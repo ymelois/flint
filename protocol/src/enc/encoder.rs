@@ -73,6 +73,12 @@ pub trait Encoder {
         &mut self,
         value: &[T],
     );
+    fn encode_array_with<T, F>(
+        &mut self,
+        value: &[T],
+        f: F,
+    ) where
+        F: FnMut(&mut Self, &T);
     fn encode_str(
         &mut self,
         value: &str,

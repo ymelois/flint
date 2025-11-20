@@ -20,6 +20,12 @@ pub trait Decoder {
     fn decode_bytes(&mut self) -> Result<Vec<u8>>;
     fn decode_all_bytes(&mut self) -> Result<Vec<u8>>;
     fn decode_vec<T: Decode>(&mut self) -> Result<Vec<T>>;
+    fn decode_vec_with<T, F>(
+        &mut self,
+        f: F,
+    ) -> Result<Vec<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>;
     fn decode_string(&mut self) -> Result<String>;
     fn decode_varint(&mut self) -> Result<i32>;
     fn decode_varlong(&mut self) -> Result<i64>;
