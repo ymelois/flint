@@ -52,7 +52,7 @@ use crate::packet::FromPacket as _;
 )]
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -184,7 +184,7 @@ pub async fn handle_clientbound_packet(
 
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -214,7 +214,7 @@ pub async fn handle_serverbound_packet(
 
             conn_context.server.write_packet(packet).await?;
 
-            *conn_context.stage = ConnectionStage::Play;
+            conn_context.stage = ConnectionStage::Play;
         }
         ServerboundKeepAlive::ID => {
             let serverbound_keep_alive = ServerboundKeepAlive::from_packet(packet)?;

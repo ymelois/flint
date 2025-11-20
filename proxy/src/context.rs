@@ -12,14 +12,16 @@ use crate::error::{
 pub struct ProxyContext {
     pub server_host: String,
     pub server_port: u16,
+    pub server_addr: String,
     pub rsa: KeyExchange,
     pub verify_token: [u8; 4],
 }
 
-pub struct ConnectionContext<'conn> {
-    pub client: &'conn mut PacketDuplex,
-    pub server: &'conn mut PacketDuplex,
-    pub stage: &'conn mut ConnectionStage,
+#[derive(Debug)]
+pub struct ConnectionContext {
+    pub client: PacketDuplex,
+    pub server: PacketDuplex,
+    pub stage: ConnectionStage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +33,7 @@ pub enum ConnectionStage {
     Play,
 }
 
+#[derive(Debug)]
 pub struct PlayerContext {
     pub name: Option<String>,
     pub online_uuid: Option<Uuid>,

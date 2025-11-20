@@ -27,7 +27,7 @@ use crate::packet::{
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -85,7 +85,7 @@ pub async fn handle_clientbound_packet(
 
 pub async fn handle_serverbound_packet(
     _proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {

@@ -41,7 +41,7 @@ use crate::util::{
 
 pub async fn handle_clientbound_packet(
     _proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -127,7 +127,7 @@ pub async fn handle_clientbound_packet(
 
 pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -209,7 +209,7 @@ pub async fn handle_serverbound_packet(
 
             conn_context.server.write_packet(packet).await?;
 
-            *conn_context.stage = ConnectionStage::Configuration;
+            conn_context.stage = ConnectionStage::Configuration;
         }
         CookieResponse::ID => {
             let cookie_response = CookieResponse::from_packet(packet)?;

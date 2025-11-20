@@ -6,6 +6,7 @@ mod packet;
 mod stage;
 mod util;
 
+use std::io;
 use std::sync::Arc;
 
 use clap::Parser as _;
@@ -29,6 +30,7 @@ use tracing::{
     debug,
     error,
     info,
+    info_span,
     trace,
 };
 use tracing_subscriber::EnvFilter;
@@ -45,34 +47,6 @@ use crate::error::{
     Result,
 };
 use crate::util::generate_verify_token;
-
-macro_rules! unwrap_or {
-    ($action:expr, $result:expr $(,)?) => {
-        match $result {
-            Ok(value) => value,
-            Err(err) => {
-                ::tracing::error!("Unexpected error: {err:?}");
-                $action;
-            }
-        }
-    };
-}
-
-macro_rules! unwrap_packet {
-    ($result:expr) => {
-        match $result {
-            Ok((packet, _)) => packet,
-            Err(err) if err.kind() == ::std::io::ErrorKind::UnexpectedEof => {
-                debug!("Stream closed");
-                break;
-            }
-            Err(err) => {
-                error!("Unexpected error: {err:?}");
-                break;
-            }
-        }
-    };
-}
 
 type PacketDuplex =
     packet_io::PacketDuplex<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
@@ -126,6 +100,7 @@ async fn main() {
     let proxy_context = ProxyContext {
         server_host,
         server_port,
+        server_addr,
         rsa,
         verify_token,
     };
@@ -136,30 +111,40 @@ async fn main() {
         .expect("Failed to bind to proxy address");
 
     while let Ok((client, client_addr)) = listener.accept().await {
-        let connection_span = tracing::info_span!(
-            "connection",
-            client.addr = %client_addr
-        );
-
-        let enter = connection_span.enter();
-
-        info!("Accepted client connection");
-
         let proxy_context = Arc::clone(&proxy_context);
 
-        let server = unwrap_or!(continue, TcpStream::connect(&server_addr).await);
+        tokio::spawn(async move {
+            let connection_span = info_span!(
+                "connection",
+                client.addr = %client_addr,
+            );
 
-        unwrap_or!(continue, client.set_nodelay(true));
-        unwrap_or!(continue, server.set_nodelay(true));
-
-        drop(enter);
-
-        tokio::spawn(
             async move {
-                let mut client = PacketDuplex::from_stream(client);
-                let mut server = PacketDuplex::from_stream(server);
+                info!("Accepted client connection");
 
-                let mut connection_stage = ConnectionStage::Handshake;
+                let server = match TcpStream::connect(&proxy_context.server_addr).await {
+                    Ok(server) => server,
+                    Err(err) => {
+                        error!("Failed to connect to server: {}", err);
+                        return;
+                    }
+                };
+
+                if let Err(err) = client.set_nodelay(true) {
+                    error!("Failed to set nodelay on client: {}", err);
+                    return;
+                }
+
+                if let Err(err) = server.set_nodelay(true) {
+                    error!("Failed to set nodelay on server: {}", err);
+                    return;
+                }
+
+                let mut connection_context = ConnectionContext {
+                    client: PacketDuplex::from_stream(client),
+                    server: PacketDuplex::from_stream(server),
+                    stage: ConnectionStage::Handshake,
+                };
 
                 let mut player_context = PlayerContext {
                     name: None,
@@ -168,49 +153,14 @@ async fn main() {
                     properties: None,
                 };
 
-                loop {
-                    select! {
-                        r = client.read_packet() => {
-                            let packet = unwrap_packet!(r);
-                            trace!("Serverbound: {packet:?}");
-                            unwrap_or!(
-                                break,
-                                handle_serverbound_packet(
-                                    &proxy_context,
-                                    ConnectionContext {
-                                        client: &mut client,
-                                        server: &mut server,
-                                        stage: &mut connection_stage,
-                                    },
-                                    &mut player_context,
-                                    &packet,
-                                ).await,
-                            );
-                        },
-                        r = server.read_packet() => {
-                            let packet = unwrap_packet!(r);
-                            trace!("Clientbound: {packet:?}");
-                            unwrap_or!(
-                                break,
-                                handle_clientbound_packet(
-                                    &proxy_context,
-                                    ConnectionContext {
-                                        client: &mut client,
-                                        server: &mut server,
-                                        stage: &mut connection_stage,
-                                    },
-                                    &mut player_context,
-                                    &packet,
-                                ).await,
-                            );
-                        },
-                    }
-                }
+                handle_connection(&proxy_context, &mut connection_context, &mut player_context)
+                    .await;
 
                 info!("Closed connection for client");
             }
-            .instrument(connection_span),
-        );
+            .instrument(connection_span)
+            .await;
+        });
     }
 }
 
@@ -226,9 +176,64 @@ fn init_tracing() {
         .init();
 }
 
+async fn handle_connection(
+    proxy_context: &ProxyContext,
+    conn_context: &mut ConnectionContext,
+    player_context: &mut PlayerContext,
+) {
+    loop {
+        select! {
+            result = conn_context.client.read_packet() => {
+                let packet = match result {
+                    Ok((packet, _)) => packet,
+                    Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+                        debug!("Stream closed");
+                        break;
+                    }
+                    Err(err) => {
+                        error!("Unexpected error: {err:?}");
+                        break;
+                    }
+                };
+                trace!("Serverbound: {packet:?}");
+
+                if let Err(err) =
+                    handle_serverbound_packet(proxy_context, conn_context, player_context, &packet)
+                        .await
+                {
+                    error!("Error handling serverbound packet: {err}");
+                    break;
+                }
+            },
+            result = conn_context.server.read_packet() => {
+                let packet = match result {
+                    Ok((packet, _)) => packet,
+                    Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+                        debug!("Stream closed");
+                        break;
+                    }
+                    Err(err) => {
+                        error!("Unexpected error: {err:?}");
+                        break;
+                    }
+                };
+                trace!("Clientbound: {packet:?}");
+
+                if let Err(err) =
+                    handle_clientbound_packet(proxy_context, conn_context, player_context, &packet)
+                        .await
+                {
+                    error!("Error handling clientbound packet: {err}");
+                    break;
+                }
+            },
+        }
+    }
+}
+
 async fn handle_clientbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -261,7 +266,7 @@ async fn handle_clientbound_packet(
 
 async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {

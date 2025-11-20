@@ -16,6 +16,7 @@ use tokio::io::{
 
 use super::Packet;
 
+#[derive(Debug)]
 pub struct PacketWriter<W> {
     frame_writer: FrameWriter<W>,
     compression_threshold: Option<usize>,

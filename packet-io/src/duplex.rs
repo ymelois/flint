@@ -11,6 +11,7 @@ use super::{
     PacketWriter,
 };
 
+#[derive(Debug)]
 pub struct PacketDuplex<R, W> {
     pub reader: PacketReader<R>,
     pub writer: PacketWriter<W>,

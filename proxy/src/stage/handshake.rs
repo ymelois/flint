@@ -25,7 +25,7 @@ use crate::packet::{
 
 pub async fn handle_serverbound_packet(
     proxy_context: &ProxyContext,
-    conn_context: ConnectionContext<'_>,
+    conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
     packet: &Packet<'static>,
 ) -> Result<()> {
@@ -47,16 +47,16 @@ pub async fn handle_serverbound_packet(
 
             match handshake.intent {
                 Intent::Status => {
-                    *conn_context.stage = ConnectionStage::Status;
+                    conn_context.stage = ConnectionStage::Status;
                 }
                 Intent::Login => {
-                    *conn_context.stage = ConnectionStage::Login;
+                    conn_context.stage = ConnectionStage::Login;
                 }
                 Intent::Transfer => {
                     // after a transfer command from the Configuration or Play state,
                     // we should receive a handshake with the Transfer intent,
                     // and then a login packet
-                    *conn_context.stage = ConnectionStage::Login;
+                    conn_context.stage = ConnectionStage::Login;
                 }
             }
         }

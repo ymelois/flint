@@ -13,6 +13,7 @@ use tokio::io::{
 
 use super::Packet;
 
+#[derive(Debug)]
 pub struct PacketReader<R> {
     frame_reader: FrameReader<R>,
     has_compression: bool,

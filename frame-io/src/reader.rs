@@ -8,6 +8,7 @@ use tokio::io::{
 
 use super::Frame;
 
+#[derive(Debug)]
 pub struct FrameReader<R> {
     inner: R,
 }
