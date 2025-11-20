@@ -18,15 +18,6 @@ impl<T: Encode> Encode for &T {
     }
 }
 
-impl Encode for String {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
-    ) {
-        encoder.encode_str(self);
-    }
-}
-
 impl Encode for Uuid {
     fn encode<E: Encoder>(
         &self,

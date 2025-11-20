@@ -9,23 +9,23 @@ use crate::enc::{
 use crate::error::Result;
 
 #[derive(Debug)]
-pub struct KeepAlive {
-    pub id: i64,
+pub struct Pong {
+    pub id: i32,
 }
 
-impl Decode for KeepAlive {
+impl Decode for Pong {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            id: decoder.decode_i64()?,
+            id: decoder.decode_i32()?,
         })
     }
 }
 
-impl Encode for KeepAlive {
+impl Encode for Pong {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_i64(self.id);
+        encoder.encode_i32(self.id);
     }
 }

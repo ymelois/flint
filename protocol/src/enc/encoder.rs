@@ -1,5 +1,3 @@
-use super::Encode;
-
 pub trait Encoder {
     fn encode_bool(
         &mut self,
@@ -53,14 +51,20 @@ pub trait Encoder {
         &mut self,
         value: f64,
     );
-    fn encode_option<T: Encode>(
+    fn encode_option_with<T, F>(
         &mut self,
         value: &Option<T>,
-    );
-    fn encode_prefixed_option<T: Encode>(
+        f: F,
+    ) where
+        Self: Sized,
+        F: FnMut(&mut Self, &T);
+    fn encode_prefixed_option_with<T, F>(
         &mut self,
         value: &Option<T>,
-    );
+        f: F,
+    ) where
+        Self: Sized,
+        F: FnMut(&mut Self, &T);
     fn encode_bytes(
         &mut self,
         value: &[u8],
@@ -68,10 +72,6 @@ pub trait Encoder {
     fn encode_all_bytes(
         &mut self,
         value: &[u8],
-    );
-    fn encode_array<T: Encode>(
-        &mut self,
-        value: &[T],
     );
     fn encode_array_with<T, F>(
         &mut self,

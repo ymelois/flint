@@ -1,7 +1,4 @@
-use super::{
-    Encode,
-    Encoder,
-};
+use super::Encoder;
 
 const SEGMENT_MASK: u8 = 0b0111_1111;
 const CONTINUE_MASK: u8 = 0b1000_0000;
@@ -137,13 +134,17 @@ impl Encoder for ByteEncoder {
             .extend_from_slice(value.to_be_bytes().as_slice());
     }
 
-    fn encode_option<T: Encode>(
+    fn encode_option_with<T, F>(
         &mut self,
         value: &Option<T>,
-    ) {
+        mut f: F,
+    ) where
+        Self: Sized,
+        F: FnMut(&mut Self, &T),
+    {
         match value {
             Some(v) => {
-                v.encode(self);
+                f(self, v);
             }
             None => {
                 self.encode_bool(false);
@@ -151,14 +152,18 @@ impl Encoder for ByteEncoder {
         }
     }
 
-    fn encode_prefixed_option<T: Encode>(
+    fn encode_prefixed_option_with<T, F>(
         &mut self,
         value: &Option<T>,
-    ) {
+        mut f: F,
+    ) where
+        Self: Sized,
+        F: FnMut(&mut Self, &T),
+    {
         match value {
             Some(v) => {
                 self.encode_bool(true);
-                v.encode(self);
+                f(self, v);
             }
             None => {
                 self.encode_bool(false);
@@ -179,16 +184,6 @@ impl Encoder for ByteEncoder {
         value: &[u8],
     ) {
         self.buffer.extend_from_slice(value);
-    }
-
-    fn encode_array<T: Encode>(
-        &mut self,
-        value: &[T],
-    ) {
-        self.encode_len(value.len());
-        for item in value {
-            item.encode(self);
-        }
     }
 
     fn encode_array_with<T, F>(

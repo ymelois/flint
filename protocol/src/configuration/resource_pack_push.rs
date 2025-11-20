@@ -27,7 +27,7 @@ impl Decode for ResourcePackPush {
             url: decoder.decode_string()?,
             hash: decoder.decode_string()?,
             forced: decoder.decode_bool()?,
-            prompt_message: decoder.decode_prefixed_option()?,
+            prompt_message: decoder.decode_prefixed_option_with(TextComponent::decode)?,
         })
     }
 }
@@ -41,6 +41,8 @@ impl Encode for ResourcePackPush {
         encoder.encode_str(&self.url);
         encoder.encode_str(&self.hash);
         encoder.encode_bool(self.forced);
-        encoder.encode_prefixed_option(&self.prompt_message);
+        encoder.encode_prefixed_option_with(&self.prompt_message, |encoder, prompt_message| {
+            prompt_message.encode(encoder);
+        });
     }
 }

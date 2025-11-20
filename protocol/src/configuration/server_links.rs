@@ -20,7 +20,7 @@ pub struct ServerLinks {
 impl Decode for ServerLinks {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            links: decoder.decode_vec()?,
+            links: decoder.decode_vec_with(Link::decode)?,
         })
     }
 }
@@ -30,7 +30,7 @@ impl Encode for ServerLinks {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array(&self.links);
+        encoder.encode_array_with(&self.links, |encoder, link| link.encode(encoder));
     }
 }
 
@@ -133,16 +133,16 @@ impl Encode for LabelEnum {
         encoder: &mut E,
     ) {
         encoder.encode_varint(match self {
-            LabelEnum::BugReport => 0,
-            LabelEnum::CommunityGuidelines => 1,
-            LabelEnum::Support => 2,
-            LabelEnum::Status => 3,
-            LabelEnum::Feedback => 4,
-            LabelEnum::Community => 5,
-            LabelEnum::Website => 6,
-            LabelEnum::Forum => 7,
-            LabelEnum::News => 8,
-            LabelEnum::Announcements => 9,
+            Self::BugReport => 0,
+            Self::CommunityGuidelines => 1,
+            Self::Support => 2,
+            Self::Status => 3,
+            Self::Feedback => 4,
+            Self::Community => 5,
+            Self::Website => 6,
+            Self::Forum => 7,
+            Self::News => 8,
+            Self::Announcements => 9,
         });
     }
 }

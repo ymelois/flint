@@ -8,10 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Result;
 use crate::login::login_finished::Property;
 use crate::types::TextComponent;
 
@@ -25,15 +22,7 @@ pub struct PlayerInfoUpdate {
 impl Decode for PlayerInfoUpdate {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         let actions = decoder.decode_u8()?;
-
-        let players_len = decoder.decode_varint()?;
-        let players_len = usize::try_from(players_len).map_err(|_| Error::NegativeLength)?;
-
-        let mut players = Vec::with_capacity(players_len);
-
-        for _ in 0..players_len {
-            players.push(Player::decode(decoder, actions)?);
-        }
+        let players = decoder.decode_vec_with(|decoder| Player::decode(decoder, actions))?;
 
         Ok(Self {
             actions,
@@ -48,7 +37,9 @@ impl Encode for PlayerInfoUpdate {
         encoder: &mut E,
     ) {
         encoder.encode_u8(self.actions);
-        encoder.encode_array(&self.players);
+        encoder.encode_array_with(&self.players, |encoder, player| {
+            player.encode(encoder);
+        });
     }
 }
 
@@ -154,7 +145,7 @@ impl Decode for AddPlayer {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
             name: decoder.decode_string()?,
-            property: decoder.decode_vec()?,
+            property: decoder.decode_vec_with(Property::decode)?,
         })
     }
 }
@@ -165,7 +156,9 @@ impl Encode for AddPlayer {
         encoder: &mut E,
     ) {
         encoder.encode_str(&self.name);
-        encoder.encode_array(&self.property);
+        encoder.encode_array_with(&self.property, |encoder, property| {
+            property.encode(encoder);
+        });
     }
 }
 
@@ -177,7 +170,7 @@ pub struct InitializeChat {
 impl Decode for InitializeChat {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            data: decoder.decode_prefixed_option()?,
+            data: decoder.decode_prefixed_option_with(Data::decode)?,
         })
     }
 }
@@ -187,7 +180,9 @@ impl Encode for InitializeChat {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_prefixed_option(&self.data);
+        encoder.encode_prefixed_option_with(&self.data, |encoder, data| {
+            data.encode(encoder);
+        });
     }
 }
 
@@ -265,7 +260,7 @@ pub struct UpdateDisplayName {
 impl Decode for UpdateDisplayName {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            display_name: decoder.decode_prefixed_option()?,
+            display_name: decoder.decode_prefixed_option_with(TextComponent::decode)?,
         })
     }
 }
@@ -275,7 +270,9 @@ impl Encode for UpdateDisplayName {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_prefixed_option(&self.display_name);
+        encoder.encode_prefixed_option_with(&self.display_name, |encoder, display_name| {
+            display_name.encode(encoder);
+        });
     }
 }
 

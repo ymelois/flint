@@ -22,7 +22,7 @@ impl Decode for LoginFinished {
         Ok(Self {
             uuid: Uuid::decode(decoder)?,
             username: decoder.decode_string()?,
-            properties: decoder.decode_vec()?,
+            properties: decoder.decode_vec_with(Property::decode)?,
         })
     }
 }
@@ -34,7 +34,9 @@ impl Encode for LoginFinished {
     ) {
         self.uuid.encode(encoder);
         encoder.encode_str(&self.username);
-        encoder.encode_array(&self.properties);
+        encoder.encode_array_with(&self.properties, |encoder, property| {
+            property.encode(encoder);
+        });
     }
 }
 
@@ -50,7 +52,7 @@ impl Decode for Property {
         Ok(Self {
             name: decoder.decode_string()?,
             value: decoder.decode_string()?,
-            signature: decoder.decode_prefixed_option()?,
+            signature: decoder.decode_prefixed_option_with(D::decode_string)?,
         })
     }
 }
@@ -62,6 +64,8 @@ impl Encode for Property {
     ) {
         encoder.encode_str(&self.name);
         encoder.encode_str(&self.value);
-        encoder.encode_prefixed_option(&self.signature);
+        encoder.encode_prefixed_option_with(&self.signature, |encoder, signature| {
+            encoder.encode_str(signature);
+        });
     }
 }

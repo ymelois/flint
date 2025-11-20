@@ -16,7 +16,7 @@ pub struct UpdateTags {
 impl Decode for UpdateTags {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            tags: decoder.decode_vec()?,
+            tags: decoder.decode_vec_with(Tags::decode)?,
         })
     }
 }
@@ -26,7 +26,9 @@ impl Encode for UpdateTags {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array(&self.tags);
+        encoder.encode_array_with(&self.tags, |encoder, tag| {
+            tag.encode(encoder);
+        });
     }
 }
 
@@ -40,7 +42,7 @@ impl Decode for Tags {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
             registry: decoder.decode_string()?,
-            tags: decoder.decode_vec()?,
+            tags: decoder.decode_vec_with(Tag::decode)?,
         })
     }
 }
@@ -51,7 +53,9 @@ impl Encode for Tags {
         encoder: &mut E,
     ) {
         encoder.encode_str(&self.registry);
-        encoder.encode_array(&self.tags);
+        encoder.encode_array_with(&self.tags, |encoder, tag| {
+            tag.encode(encoder);
+        });
     }
 }
 

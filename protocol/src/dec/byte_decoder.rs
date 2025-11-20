@@ -1,7 +1,4 @@
-use super::{
-    Decode,
-    Decoder,
-};
+use super::Decoder;
 use crate::error::{
     Error,
     Result,
@@ -142,18 +139,30 @@ impl Decoder for ByteDecoder<'_> {
         ]))
     }
 
-    fn decode_option<T: Decode>(&mut self) -> Result<Option<T>> {
+    fn decode_option_with<T, F>(
+        &mut self,
+        mut f: F,
+    ) -> Result<Option<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>,
+    {
         let optional = self.peek(1)?;
 
         match optional[0] {
             0 => Ok(None),
-            _ => Ok(Some(T::decode(self)?)),
+            _ => Ok(Some(f(self)?)),
         }
     }
 
-    fn decode_prefixed_option<T: Decode>(&mut self) -> Result<Option<T>> {
+    fn decode_prefixed_option_with<T, F>(
+        &mut self,
+        mut f: F,
+    ) -> Result<Option<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>,
+    {
         if self.decode_bool()? {
-            Ok(Some(T::decode(self)?))
+            Ok(Some(f(self)?))
         } else {
             Ok(None)
         }
@@ -169,15 +178,6 @@ impl Decoder for ByteDecoder<'_> {
         let len = self.remaining();
         let bytes = self.take(len)?;
         Ok(bytes.to_vec())
-    }
-
-    fn decode_vec<T: Decode>(&mut self) -> Result<Vec<T>> {
-        let len = self.decode_len()?;
-        let mut vec = Vec::with_capacity(len);
-        for _ in 0..len {
-            vec.push(T::decode(self)?);
-        }
-        Ok(vec)
     }
 
     fn decode_vec_with<T, F>(

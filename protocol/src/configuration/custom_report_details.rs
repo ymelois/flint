@@ -16,7 +16,7 @@ pub struct CustomReportDetails {
 impl Decode for CustomReportDetails {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            details: decoder.decode_vec()?,
+            details: decoder.decode_vec_with(Detail::decode)?,
         })
     }
 }
@@ -26,7 +26,9 @@ impl Encode for CustomReportDetails {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array(&self.details);
+        encoder.encode_array_with(&self.details, |encoder, detail| {
+            detail.encode(encoder);
+        });
     }
 }
 

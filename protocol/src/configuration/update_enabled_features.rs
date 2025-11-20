@@ -16,7 +16,7 @@ pub struct UpdateEnabledFeatures {
 impl Decode for UpdateEnabledFeatures {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            feature_flags: decoder.decode_vec()?,
+            feature_flags: decoder.decode_vec_with(D::decode_string)?,
         })
     }
 }
@@ -26,6 +26,8 @@ impl Encode for UpdateEnabledFeatures {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array(&self.feature_flags);
+        encoder.encode_array_with(&self.feature_flags, |encoder, feature_flag| {
+            encoder.encode_str(feature_flag);
+        });
     }
 }

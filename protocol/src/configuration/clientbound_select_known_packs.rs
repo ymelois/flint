@@ -9,24 +9,26 @@ use crate::enc::{
 use crate::error::Result;
 
 #[derive(Debug)]
-pub struct SelectKnownPacks {
+pub struct ClientboundSelectKnownPacks {
     pub known_packs: Vec<Pack>,
 }
 
-impl Decode for SelectKnownPacks {
+impl Decode for ClientboundSelectKnownPacks {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
-            known_packs: decoder.decode_vec()?,
+            known_packs: decoder.decode_vec_with(Pack::decode)?,
         })
     }
 }
 
-impl Encode for SelectKnownPacks {
+impl Encode for ClientboundSelectKnownPacks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array(&self.known_packs);
+        encoder.encode_array_with(&self.known_packs, |encoder, pack| {
+            pack.encode(encoder);
+        });
     }
 }
 

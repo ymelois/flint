@@ -18,7 +18,7 @@ impl Decode for RegistryData {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
             registry_id: decoder.decode_string()?,
-            entries: decoder.decode_vec()?,
+            entries: decoder.decode_vec_with(Entry::decode)?,
         })
     }
 }

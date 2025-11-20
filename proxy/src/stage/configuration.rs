@@ -5,20 +5,27 @@ use packet_io::{
 use protocol::configuration::{
     ClearDialog,
     ClientInformation,
+    ClientboundCustomPayload,
     ClientboundFinishConfiguration,
+    ClientboundKeepAlive,
+    ClientboundSelectKnownPacks,
     CookieRequest,
-    CustomPayload,
+    CookieResponse,
+    CustomClickAction,
     CustomReportDetails,
     Disconnect,
-    KeepAlive,
     Ping,
+    Pong,
     RegistryData,
     ResetChat,
+    ResourcePack,
     ResourcePackPop,
     ResourcePackPush,
-    SelectKnownPacks,
     ServerLinks,
+    ServerboundCustomPayload,
     ServerboundFinishConfiguration,
+    ServerboundKeepAlive,
+    ServerboundSelectKnownPacks,
     ShowDialog,
     StoreCookie,
     Transfer,
@@ -56,8 +63,8 @@ pub async fn handle_clientbound_packet(
 
             conn_context.client.write_packet(packet).await?;
         }
-        CustomPayload::ID => {
-            let custom_payload = CustomPayload::from_packet(packet)?;
+        ClientboundCustomPayload::ID => {
+            let custom_payload = ClientboundCustomPayload::from_packet(packet)?;
             debug!("Received: {custom_payload:?}");
 
             conn_context.client.write_packet(packet).await?;
@@ -75,8 +82,8 @@ pub async fn handle_clientbound_packet(
 
             conn_context.client.write_packet(packet).await?;
         }
-        KeepAlive::ID => {
-            let keep_alive = KeepAlive::from_packet(packet)?;
+        ClientboundKeepAlive::ID => {
+            let keep_alive = ClientboundKeepAlive::from_packet(packet)?;
             debug!("Received: {keep_alive:?}");
 
             conn_context.client.write_packet(packet).await?;
@@ -135,8 +142,8 @@ pub async fn handle_clientbound_packet(
 
             conn_context.client.write_packet(packet).await?;
         }
-        SelectKnownPacks::ID => {
-            let select_known_packs = SelectKnownPacks::from_packet(packet)?;
+        ClientboundSelectKnownPacks::ID => {
+            let select_known_packs = ClientboundSelectKnownPacks::from_packet(packet)?;
             debug!("Received: {select_known_packs:?}");
 
             conn_context.client.write_packet(packet).await?;
@@ -188,6 +195,18 @@ pub async fn handle_serverbound_packet(
 
             conn_context.server.write_packet(packet).await?;
         }
+        CookieResponse::ID => {
+            let cookie_response = CookieResponse::from_packet(packet)?;
+            debug!("Received: {cookie_response:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
+        ServerboundCustomPayload::ID => {
+            let serverbound_custom_payload = ServerboundCustomPayload::from_packet(packet)?;
+            debug!("Received: {serverbound_custom_payload:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
         ServerboundFinishConfiguration::ID => {
             let serverbound_finish_configuration =
                 ServerboundFinishConfiguration::from_packet(packet)?;
@@ -197,7 +216,34 @@ pub async fn handle_serverbound_packet(
 
             *conn_context.stage = ConnectionStage::Play;
         }
-        ..=0x08 => {
+        ServerboundKeepAlive::ID => {
+            let serverbound_keep_alive = ServerboundKeepAlive::from_packet(packet)?;
+            debug!("Received: {serverbound_keep_alive:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
+        Pong::ID => {
+            let pong = Pong::from_packet(packet)?;
+            debug!("Received: {pong:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
+        ResourcePack::ID => {
+            let resource_pack = ResourcePack::from_packet(packet)?;
+            debug!("Received: {resource_pack:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
+        ServerboundSelectKnownPacks::ID => {
+            let serverbound_select_known_packs = ServerboundSelectKnownPacks::from_packet(packet)?;
+            debug!("Received: {serverbound_select_known_packs:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
+        CustomClickAction::ID => {
+            let custom_click_action = CustomClickAction::from_packet(packet)?;
+            debug!("Received: {custom_click_action:?}");
+
             conn_context.server.write_packet(packet).await?;
         }
         _ => {

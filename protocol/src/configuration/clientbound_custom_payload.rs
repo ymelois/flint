@@ -9,12 +9,12 @@ use crate::enc::{
 use crate::error::Result;
 
 #[derive(Debug)]
-pub struct CustomPayload {
+pub struct ClientboundCustomPayload {
     pub channel: String,
     pub data: Vec<u8>,
 }
 
-impl Decode for CustomPayload {
+impl Decode for ClientboundCustomPayload {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         Ok(Self {
             channel: decoder.decode_string()?,
@@ -23,7 +23,7 @@ impl Decode for CustomPayload {
     }
 }
 
-impl Encode for CustomPayload {
+impl Encode for ClientboundCustomPayload {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,

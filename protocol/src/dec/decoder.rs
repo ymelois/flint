@@ -1,4 +1,3 @@
-use super::Decode;
 use crate::error::Result;
 
 pub trait Decoder {
@@ -15,11 +14,20 @@ pub trait Decoder {
     fn decode_u128(&mut self) -> Result<u128>;
     fn decode_f32(&mut self) -> Result<f32>;
     fn decode_f64(&mut self) -> Result<f64>;
-    fn decode_option<T: Decode>(&mut self) -> Result<Option<T>>;
-    fn decode_prefixed_option<T: Decode>(&mut self) -> Result<Option<T>>;
+    fn decode_option_with<T, F>(
+        &mut self,
+        f: F,
+    ) -> Result<Option<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>;
+    fn decode_prefixed_option_with<T, F>(
+        &mut self,
+        f: F,
+    ) -> Result<Option<T>>
+    where
+        F: FnMut(&mut Self) -> Result<T>;
     fn decode_bytes(&mut self) -> Result<Vec<u8>>;
     fn decode_all_bytes(&mut self) -> Result<Vec<u8>>;
-    fn decode_vec<T: Decode>(&mut self) -> Result<Vec<T>>;
     fn decode_vec_with<T, F>(
         &mut self,
         f: F,
