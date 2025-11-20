@@ -27,12 +27,6 @@ pub async fn handle_clientbound_packet(
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {
-        ClientInformation::ID => {
-            let client_information = ClientInformation::from_packet(packet)?;
-            debug!("Received: {client_information:?}");
-
-            conn_context.client.write_packet(packet).await?;
-        }
         ..=0x12 => {
             conn_context.client.write_packet(packet).await?;
         }
@@ -53,6 +47,12 @@ pub async fn handle_serverbound_packet(
     packet: &Packet<'static>,
 ) -> Result<()> {
     match packet.id() {
+        ClientInformation::ID => {
+            let client_information = ClientInformation::from_packet(packet)?;
+            debug!("Received: {client_information:?}");
+
+            conn_context.server.write_packet(packet).await?;
+        }
         ServerboundFinishConfiguration::ID => {
             let serverbound_finish_configuration =
                 ServerboundFinishConfiguration::from_packet(packet)?;
