@@ -3,7 +3,7 @@ mod context;
 mod error;
 #[macro_use]
 mod packet;
-mod stage;
+mod handler;
 mod util;
 
 use std::io;
@@ -42,10 +42,8 @@ use crate::context::{
     PlayerContext,
     ProxyContext,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Result;
+use crate::handler::Status;
 use crate::util::generate_verify_token;
 
 type PacketDuplex =
@@ -78,6 +76,12 @@ impl PacketDuplexExt for PacketDuplex {
             .get_mut()
             .enable_encryption(shared_secret, shared_secret);
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Direction {
+    Clientbound,
+    Serverbound,
 }
 
 #[tokio::main]
@@ -197,12 +201,22 @@ async fn handle_connection(
                 };
                 trace!("Serverbound: {packet:?}");
 
-                if let Err(err) =
-                    handle_serverbound_packet(proxy_context, conn_context, player_context, &packet)
-                        .await
+                match handle_packet(
+                    proxy_context,
+                    conn_context,
+                    player_context,
+                    Direction::Serverbound,
+                    &packet,
+                )
+                .await
                 {
-                    error!("Error handling serverbound packet: {err}");
-                    break;
+                    Ok(Status::Pass) => {}
+                    Ok(Status::Continue) => {}
+                    Ok(Status::Break) => break,
+                    Err(err) => {
+                        error!("Error handling serverbound packet: {err}");
+                        break;
+                    }
                 }
             },
             result = conn_context.server.read_packet() => {
@@ -219,79 +233,73 @@ async fn handle_connection(
                 };
                 trace!("Clientbound: {packet:?}");
 
-                if let Err(err) =
-                    handle_clientbound_packet(proxy_context, conn_context, player_context, &packet)
-                        .await
+                match handle_packet(
+                    proxy_context,
+                    conn_context,
+                    player_context,
+                    Direction::Clientbound,
+                    &packet,
+                )
+                .await
                 {
-                    error!("Error handling clientbound packet: {err}");
-                    break;
+                    Ok(Status::Pass) => {}
+                    Ok(Status::Continue) => {}
+                    Ok(Status::Break) => break,
+                    Err(err) => {
+                        error!("Error handling serverbound packet: {err}");
+                        break;
+                    }
                 }
             },
         }
     }
 }
 
-async fn handle_clientbound_packet(
-    proxy_context: &ProxyContext,
-    conn_context: &mut ConnectionContext,
-    player_context: &mut PlayerContext,
-    packet: &Packet<'static>,
-) -> Result<()> {
-    match conn_context.stage {
-        ConnectionStage::Handshake => {
-            return Err(Error::InvalidPacket {
-                id: packet.id(),
-            });
-        }
-        ConnectionStage::Status => {
-            use stage::status::handle_clientbound_packet;
-            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Login => {
-            use stage::login::handle_clientbound_packet;
-            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Configuration => {
-            use stage::configuration::handle_clientbound_packet;
-            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Play => {
-            use stage::play::handle_clientbound_packet;
-            handle_clientbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-    }
-
-    Ok(())
+macro_rules! handlers {
+    (
+        $proxy_context:expr,
+        $conn_context:expr,
+        $player_context:expr,
+        $direction:expr,
+        $packet:expr,[$($handler:expr),+ $(,)?]
+    ) => {
+        $(
+            match $handler($proxy_context,
+                $conn_context,
+                $player_context,
+                $direction,
+                $packet,
+            )
+            .await?
+            {
+                Status::Pass => {}
+                status => return Ok(status),
+            }
+        )+
+    };
 }
 
-async fn handle_serverbound_packet(
+async fn handle_packet(
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
+    direction: Direction,
     packet: &Packet<'static>,
-) -> Result<()> {
-    match conn_context.stage {
-        ConnectionStage::Handshake => {
-            use stage::handshake::handle_serverbound_packet;
-            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Status => {
-            use stage::status::handle_serverbound_packet;
-            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Login => {
-            use stage::login::handle_serverbound_packet;
-            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Configuration => {
-            use stage::configuration::handle_serverbound_packet;
-            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-        ConnectionStage::Play => {
-            use stage::play::handle_serverbound_packet;
-            handle_serverbound_packet(proxy_context, conn_context, player_context, packet).await?;
-        }
-    }
+) -> Result<Status> {
+    handlers!(
+        proxy_context,
+        conn_context,
+        player_context,
+        direction,
+        packet,
+        [
+            handler::handle_stage,
+            handler::handle_compression,
+            handler::handle_encryption,
+            handler::custom_status,
+            handler::passthrough,
+        ]
+    );
 
-    Ok(())
+    Ok(Status::Pass)
 }

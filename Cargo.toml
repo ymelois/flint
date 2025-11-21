@@ -60,6 +60,7 @@ allow_attributes_without_reason = "deny"
 cargo = { level = "warn", priority = -1 }
 complexity = { level = "deny", priority = -1 }
 float_arithmetic = "deny"
+match_same_arms = "allow"
 missing_assert_message = "deny"
 missing_errors_doc = "allow"
 pedantic = { level = "deny", priority = -1 }

@@ -2,35 +2,60 @@ use packet_io::{
     Packet,
     PacketId as _,
 };
-use protocol::status::{
-    PingRequest,
-    PongResponse,
-    StatusRequest,
-    StatusResponse,
-};
+use protocol::status::StatusResponse;
 use protocol::types::TextComponent;
 use tracing::debug;
 
+use super::Status;
+use crate::Direction;
 use crate::context::{
     ConnectionContext,
+    ConnectionStage,
     PlayerContext,
     ProxyContext,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 use crate::packet::{
     FromPacket as _,
     ToPacket as _,
 };
 
-pub async fn handle_clientbound_packet(
+pub async fn custom_status(
+    proxy_context: &ProxyContext,
+    conn_context: &mut ConnectionContext,
+    player_context: &mut PlayerContext,
+    direction: Direction,
+    packet: &Packet<'static>,
+) -> Result<Status, Error> {
+    match conn_context.stage {
+        ConnectionStage::Handshake => Ok(Status::Pass),
+        ConnectionStage::Status => {
+            handle_status(
+                proxy_context,
+                conn_context,
+                player_context,
+                direction,
+                packet,
+            )
+            .await
+        }
+        ConnectionStage::Login => Ok(Status::Pass),
+        ConnectionStage::Configuration => Ok(Status::Pass),
+        ConnectionStage::Play => Ok(Status::Pass),
+    }
+}
+
+async fn handle_status(
     _proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,
+    direction: Direction,
     packet: &Packet<'static>,
-) -> Result<()> {
+) -> Result<Status, Error> {
+    if direction == Direction::Serverbound {
+        return Ok(Status::Pass);
+    }
+
     match packet.id() {
         StatusResponse::ID => {
             let mut status_response = StatusResponse::from_packet(packet)?;
@@ -66,48 +91,9 @@ pub async fn handle_clientbound_packet(
                 .client
                 .write_packet(status_response.to_packet())
                 .await?;
-        }
-        PongResponse::ID => {
-            let pong_response = PongResponse::from_packet(packet)?;
-            debug!("Received: {pong_response:?}");
 
-            conn_context.client.write_packet(packet).await?;
+            Ok(Status::Continue)
         }
-        _ => {
-            return Err(Error::InvalidPacket {
-                id: packet.id(),
-            });
-        }
+        _ => Ok(Status::Pass),
     }
-
-    Ok(())
-}
-
-pub async fn handle_serverbound_packet(
-    _proxy_context: &ProxyContext,
-    conn_context: &mut ConnectionContext,
-    _player_context: &mut PlayerContext,
-    packet: &Packet<'static>,
-) -> Result<()> {
-    match packet.id() {
-        StatusRequest::ID => {
-            let status_request = StatusRequest::from_packet(packet)?;
-            debug!("Received: {status_request:?}");
-
-            conn_context.server.write_packet(packet).await?;
-        }
-        PingRequest::ID => {
-            let ping_request = PingRequest::from_packet(packet)?;
-            debug!("Received: {ping_request:?}");
-
-            conn_context.server.write_packet(packet).await?;
-        }
-        _ => {
-            return Err(Error::InvalidPacket {
-                id: packet.id(),
-            });
-        }
-    }
-
-    Ok(())
 }
