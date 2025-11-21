@@ -6,7 +6,6 @@ mod packet;
 mod handler;
 mod util;
 
-use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
@@ -25,8 +24,10 @@ use tokio::net::{
     TcpListener,
     TcpStream,
 };
-use tokio::select;
-use tokio::task::JoinHandle;
+use tokio::{
+    select,
+    signal,
+};
 use tracing::{
     Instrument as _,
     debug,
@@ -90,6 +91,27 @@ enum Direction {
 async fn main() {
     init_tracing();
 
+    select! {
+        () = run() => {}
+        _ = signal::ctrl_c() => {
+            info!("Received SIGINT, shutting down");
+        }
+    }
+}
+
+fn init_tracing() {
+    let env_filter = EnvFilter::builder()
+        .with_default_directive("proxy=info".parse().expect("malformed directive"))
+        .from_env_lossy();
+
+    tracing_subscriber::fmt()
+        .with_env_filter(env_filter)
+        .with_target(true)
+        .with_ansi(true)
+        .init();
+}
+
+async fn run() {
     let args = Cli::parse();
 
     let proxy_host = "0.0.0.0";
@@ -116,24 +138,10 @@ async fn main() {
         .await
         .expect("Failed to bind to proxy address");
 
-    let mut connections = HashMap::<_, JoinHandle<_>>::new();
-
     while let Ok((client, client_addr)) = listener.accept().await {
         let proxy_context = Arc::clone(&proxy_context);
 
-        // Remove any existing connection for the client
-        if let Some(connection) = connections.remove(&client_addr) {
-            debug!("Removing existing connection for client {}", client_addr);
-            if !connection.is_finished() {
-                error!(
-                    "Connection for client {} is not finished, aborting",
-                    client_addr
-                );
-                connection.abort();
-            }
-        }
-
-        let connection = tokio::spawn(async move {
+        tokio::spawn(async move {
             let connection_span = info_span!(
                 "connection",
                 client.addr = %client_addr,
@@ -181,30 +189,7 @@ async fn main() {
             .instrument(connection_span)
             .await;
         });
-
-        // We can safely ignore the result of the insert operation
-        // as it is handled before spawning the connection task
-        _ = connections.insert(client_addr, connection);
     }
-
-    // Cleanup connections when the proxy is shutting down
-    for (_, connection) in connections.drain() {
-        if !connection.is_finished() {
-            connection.abort();
-        }
-    }
-}
-
-fn init_tracing() {
-    let env_filter = EnvFilter::builder()
-        .with_default_directive("proxy=info".parse().expect("malformed directive"))
-        .from_env_lossy();
-
-    tracing_subscriber::fmt()
-        .with_env_filter(env_filter)
-        .with_target(true)
-        .with_ansi(true)
-        .init();
 }
 
 async fn handle_connection(
