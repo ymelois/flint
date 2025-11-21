@@ -6,6 +6,7 @@ mod packet;
 mod handler;
 mod util;
 
+use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
@@ -25,6 +26,7 @@ use tokio::net::{
     TcpStream,
 };
 use tokio::select;
+use tokio::task::JoinHandle;
 use tracing::{
     Instrument as _,
     debug,
@@ -114,10 +116,24 @@ async fn main() {
         .await
         .expect("Failed to bind to proxy address");
 
+    let mut connections = HashMap::<_, JoinHandle<_>>::new();
+
     while let Ok((client, client_addr)) = listener.accept().await {
         let proxy_context = Arc::clone(&proxy_context);
 
-        tokio::spawn(async move {
+        // Remove any existing connection for the client
+        if let Some(connection) = connections.remove(&client_addr) {
+            debug!("Removing existing connection for client {}", client_addr);
+            if !connection.is_finished() {
+                error!(
+                    "Connection for client {} is not finished, aborting",
+                    client_addr
+                );
+                connection.abort();
+            }
+        }
+
+        let connection = tokio::spawn(async move {
             let connection_span = info_span!(
                 "connection",
                 client.addr = %client_addr,
@@ -165,6 +181,17 @@ async fn main() {
             .instrument(connection_span)
             .await;
         });
+
+        // We can safely ignore the result of the insert operation
+        // as it is handled before spawning the connection task
+        _ = connections.insert(client_addr, connection);
+    }
+
+    // Cleanup connections when the proxy is shutting down
+    for (_, connection) in connections.drain() {
+        if !connection.is_finished() {
+            connection.abort();
+        }
     }
 }
 
