@@ -31,7 +31,9 @@ pub trait FromPacket: PacketId + Decode {
         if packet_id == Self::ID {
             Ok(from_bytes(packet.data())?)
         } else {
-            Err(Error::InvalidPacketId(packet_id))
+            Err(Error::InvalidPacket {
+                id: packet_id,
+            })
         }
     }
 }

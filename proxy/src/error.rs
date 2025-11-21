@@ -13,8 +13,6 @@ pub enum Error {
     Protocol(#[from] ProtocolError),
     #[error("Invalid packet with id {id}")]
     InvalidPacket { id: i32 },
-    #[error("Invalid packet id {0}")]
-    InvalidPacketId(i32),
     #[error("Key exchange error: {0}")]
     KeyExchange(#[from] KeyExchangeError),
     #[error("Verify token mismatch, got {got:?}, expected {expected:?}")]
