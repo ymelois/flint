@@ -14,9 +14,9 @@ use crate::context::{
     ProxyContext,
 };
 use crate::error::Error;
-use crate::packet::FromPacket as _;
+use crate::util::packet_ext::FromPacket as _;
 
-pub async fn handle_compression(
+pub async fn compression_handler(
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,

@@ -1,37 +1,10 @@
-use key_exchange::KeyExchange;
 use protocol::login::login_finished::Property;
 use uuid::Uuid;
 
-use crate::PacketDuplex;
 use crate::error::{
     Error,
     Result,
 };
-
-#[derive(Debug)]
-pub struct ProxyContext {
-    pub server_host: String,
-    pub server_port: u16,
-    pub server_addr: String,
-    pub rsa: KeyExchange,
-    pub verify_token: [u8; 4],
-}
-
-#[derive(Debug)]
-pub struct ConnectionContext {
-    pub client: PacketDuplex,
-    pub server: PacketDuplex,
-    pub stage: ConnectionStage,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionStage {
-    Handshake,
-    Status,
-    Login,
-    Configuration,
-    Play,
-}
 
 #[derive(Debug)]
 pub struct PlayerContext {

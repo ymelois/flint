@@ -17,6 +17,7 @@ use protocol::types::TextComponent;
 use tracing::debug;
 
 use super::Status;
+use crate::Direction;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
@@ -24,8 +25,9 @@ use crate::context::{
     ProxyContext,
 };
 use crate::error::Error;
-use crate::packet::{
+use crate::util::packet_ext::{
     FromPacket as _,
+    PacketDuplexExt as _,
     ToPacket as _,
 };
 use crate::util::{
@@ -33,12 +35,8 @@ use crate::util::{
     calc_server_id_hash,
     verify_session,
 };
-use crate::{
-    Direction,
-    PacketDuplexExt as _,
-};
 
-pub async fn handle_encryption(
+pub async fn encryption_handler(
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,

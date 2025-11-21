@@ -1,5 +1,6 @@
 mod digest;
 mod offline_uuid;
+pub mod packet_ext;
 mod server_id_hash;
 mod verify_session;
 mod verify_token;

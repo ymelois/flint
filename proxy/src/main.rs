@@ -1,8 +1,6 @@
 mod cli;
 mod context;
 mod error;
-#[macro_use]
-mod packet;
 mod handler;
 mod util;
 
@@ -10,16 +8,8 @@ use std::io;
 use std::sync::Arc;
 
 use clap::Parser as _;
-use crypto_stream::{
-    AsyncCryptoReader,
-    AsyncCryptoWriter,
-};
 use key_exchange::KeyExchange;
 use packet_io::Packet;
-use tokio::net::tcp::{
-    OwnedReadHalf,
-    OwnedWriteHalf,
-};
 use tokio::net::{
     TcpListener,
     TcpStream,
@@ -48,38 +38,10 @@ use crate::context::{
 use crate::error::Result;
 use crate::handler::Status;
 use crate::util::generate_verify_token;
-
-type PacketDuplex =
-    packet_io::PacketDuplex<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
-
-trait PacketDuplexExt {
-    fn from_stream(stream: TcpStream) -> Self;
-    fn enable_encryption(
-        &mut self,
-        shared_secret: &[u8; 16],
-    );
-}
-
-impl PacketDuplexExt for PacketDuplex {
-    fn from_stream(stream: TcpStream) -> Self {
-        let (read, write) = stream.into_split();
-        let reader = AsyncCryptoReader::new(read);
-        let writer = AsyncCryptoWriter::new(write);
-        Self::new(reader, writer)
-    }
-
-    fn enable_encryption(
-        &mut self,
-        shared_secret: &[u8; 16],
-    ) {
-        self.reader
-            .get_mut()
-            .enable_encryption(shared_secret, shared_secret);
-        self.writer
-            .get_mut()
-            .enable_encryption(shared_secret, shared_secret);
-    }
-}
+use crate::util::packet_ext::{
+    PacketDuplex,
+    PacketDuplexExt as _,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Direction {
@@ -305,10 +267,10 @@ async fn handle_packet(
         direction,
         packet,
         [
-            handler::handle_stage,
-            handler::handle_compression,
-            handler::handle_encryption,
-            handler::custom_status,
+            handler::stage_handler,
+            handler::compression_handler,
+            handler::encryption_handler,
+            handler::status_handler,
             handler::passthrough,
         ]
     );

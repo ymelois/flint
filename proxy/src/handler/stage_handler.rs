@@ -20,12 +20,12 @@ use crate::context::{
     ProxyContext,
 };
 use crate::error::Error;
-use crate::packet::{
+use crate::util::packet_ext::{
     FromPacket as _,
     ToPacket as _,
 };
 
-pub async fn handle_stage(
+pub async fn stage_handler(
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
