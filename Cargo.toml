@@ -24,7 +24,6 @@ async-compression = "0.4.33"
 cfb8 = "0.8.1"
 cipher = "0.4.4"
 clap = "4.5.46"
-crossbeam-channel = "0.5.15"
 crypto-stream = { path = "crypto-stream" }
 fastrand = "2.1.1"
 frame-io = { path = "frame-io" }
