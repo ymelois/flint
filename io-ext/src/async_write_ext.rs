@@ -1,13 +1,16 @@
 use std::io::Result;
 
-use tokio::io::AsyncWriteExt;
+use tokio::io::{
+    AsyncWrite,
+    AsyncWriteExt as _,
+};
 
 use super::{
     CONTINUE_MASK,
     SEGMENT_MASK,
 };
 
-pub trait AsyncWriteVarint: AsyncWriteExt + Unpin {
+pub trait AsyncWriteExt: AsyncWrite + Unpin {
     fn write_varint(
         &mut self,
         mut value: i32,
@@ -41,4 +44,4 @@ pub trait AsyncWriteVarint: AsyncWriteExt + Unpin {
     }
 }
 
-impl<W: AsyncWriteExt + Unpin> AsyncWriteVarint for W {}
+impl<W: AsyncWrite + Unpin> AsyncWriteExt for W {}

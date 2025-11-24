@@ -1,7 +1,4 @@
-use std::io::{
-    Read,
-    Result,
-};
+use std::io::Result;
 use std::pin::Pin;
 use std::task::{
     Context,
@@ -13,8 +10,10 @@ use cipher::{
     BlockDecryptMut as _,
     KeyIvInit as _,
 };
+use io_ext::AsyncPeek;
 use tokio::io::{
     AsyncRead,
+    AsyncReadExt as _,
     ReadBuf,
 };
 
@@ -24,6 +23,7 @@ type Aes128Cfb8Dec = cfb8::Decryptor<aes::Aes128>;
 pub struct AsyncCryptoReader<R> {
     inner: R,
     cfb8: Option<Aes128Cfb8Dec>,
+    peeked: Option<u8>,
 }
 
 impl<R> AsyncCryptoReader<R> {
@@ -31,6 +31,7 @@ impl<R> AsyncCryptoReader<R> {
         Self {
             inner,
             cfb8: None,
+            peeked: None,
         }
     }
 
@@ -43,21 +44,15 @@ impl<R> AsyncCryptoReader<R> {
     }
 }
 
-impl<R: Read> Read for AsyncCryptoReader<R> {
-    fn read(
-        &mut self,
-        buf: &mut [u8],
-    ) -> Result<usize> {
-        let n = self.inner.read(buf)?;
-        if n != 0
-            && let Some(dec) = &mut self.cfb8
-        {
-            for chunk in buf.chunks_mut(1) {
-                let block = GenericArray::from_mut_slice(chunk);
-                dec.decrypt_block_mut(block);
-            }
+impl<R: AsyncRead + Unpin> AsyncPeek for AsyncCryptoReader<R> {
+    async fn peek(&mut self) -> Result<u8> {
+        if let Some(peeked) = self.peeked {
+            return Ok(peeked);
         }
-        Ok(n)
+
+        let byte = self.inner.read_u8().await?;
+        self.peeked = Some(byte);
+        Ok(byte)
     }
 }
 
@@ -71,7 +66,17 @@ impl<R: AsyncRead + Unpin> AsyncRead for AsyncCryptoReader<R> {
 
         let filled_before = buf.filled().len();
 
-        let poll = Pin::new(&mut this.inner).poll_read(cx, buf);
+        if buf.remaining() > 0
+            && let Some(peeked) = this.peeked.take()
+        {
+            buf.put_slice(std::slice::from_ref(&peeked));
+        }
+
+        let poll = if buf.remaining() > 0 {
+            Pin::new(&mut this.inner).poll_read(cx, buf)
+        } else {
+            Poll::Ready(Ok(()))
+        };
 
         match poll {
             Poll::Ready(Ok(())) => {

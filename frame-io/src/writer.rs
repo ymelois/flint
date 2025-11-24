@@ -1,6 +1,6 @@
 use std::io::Result;
 
-use io_ext::AsyncWriteVarint as _;
+use io_ext::AsyncWriteExt as _;
 use tokio::io::{
     AsyncWrite,
     AsyncWriteExt as _,
@@ -31,6 +31,15 @@ impl<W: AsyncWrite + Unpin> FrameWriter<W> {
         frame: F,
     ) -> Result<usize> {
         let frame = frame.as_ref();
+
+        if frame.is_legacy() {
+            let data = frame.data();
+
+            self.inner.write_all(data).await?;
+            self.inner.flush().await?;
+
+            return Ok(data.len());
+        }
 
         let data = frame.data();
         let mut written_bytes = 0;

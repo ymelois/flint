@@ -8,6 +8,8 @@ pub use writer::FrameWriter;
 pub enum Frame<'frame_ref> {
     Ref { data: &'frame_ref [u8] },
     Owned { data: Vec<u8> },
+    LegacyRef { data: &'frame_ref [u8] },
+    LegacyOwned { data: Vec<u8> },
 }
 
 impl<'frame_ref> Frame<'frame_ref> {
@@ -26,12 +28,23 @@ impl<'frame_ref> Frame<'frame_ref> {
     }
 
     #[must_use]
+    pub fn is_legacy(&self) -> bool {
+        matches!(self, Frame::LegacyRef { .. } | Frame::LegacyOwned { .. })
+    }
+
+    #[must_use]
     pub fn data(&self) -> &[u8] {
         match self {
             Frame::Ref {
                 data,
             } => data,
             Frame::Owned {
+                data,
+            } => data.as_slice(),
+            Frame::LegacyRef {
+                data,
+            } => data,
+            Frame::LegacyOwned {
                 data,
             } => data.as_slice(),
         }

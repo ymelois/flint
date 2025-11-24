@@ -10,6 +10,8 @@ pub use writer::PacketWriter;
 pub enum Packet<'packet_ref> {
     Ref { id: i32, data: &'packet_ref [u8] },
     Owned { id: i32, data: Vec<u8> },
+    LegacyRef { data: &'packet_ref [u8] },
+    LegacyOwned { data: Vec<u8> },
 }
 
 impl<'packet_ref> Packet<'packet_ref> {
@@ -36,14 +38,25 @@ impl<'packet_ref> Packet<'packet_ref> {
     }
 
     #[must_use]
+    pub fn is_legacy(&self) -> bool {
+        matches!(self, Packet::LegacyRef { .. } | Packet::LegacyOwned { .. })
+    }
+
+    #[must_use]
     pub fn id(&self) -> i32 {
         match self {
             Packet::Ref {
                 id, ..
-            }
-            | Packet::Owned {
+            } => *id,
+            Packet::Owned {
                 id, ..
             } => *id,
+            Packet::LegacyRef {
+                ..
+            } => unimplemented!(),
+            Packet::LegacyOwned {
+                ..
+            } => unimplemented!(),
         }
     }
 
@@ -54,6 +67,12 @@ impl<'packet_ref> Packet<'packet_ref> {
                 data, ..
             } => data,
             Packet::Owned {
+                data, ..
+            } => data,
+            Packet::LegacyRef {
+                data, ..
+            } => data,
+            Packet::LegacyOwned {
                 data, ..
             } => data,
         }

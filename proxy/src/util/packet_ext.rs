@@ -28,8 +28,8 @@ use crate::error::{
 pub type PacketDuplex =
     packet_io::PacketDuplex<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
 
-pub trait PacketDuplexExt {
-    fn from_stream(stream: TcpStream) -> Self;
+pub trait PacketDuplexExt: Sized {
+    fn try_from_stream(stream: TcpStream) -> Result<Self>;
     fn enable_encryption(
         &mut self,
         shared_secret: &[u8; 16],
@@ -37,11 +37,13 @@ pub trait PacketDuplexExt {
 }
 
 impl PacketDuplexExt for PacketDuplex {
-    fn from_stream(stream: TcpStream) -> Self {
+    fn try_from_stream(stream: TcpStream) -> Result<Self> {
+        stream.set_nodelay(true)?;
+
         let (read, write) = stream.into_split();
         let reader = AsyncCryptoReader::new(read);
         let writer = AsyncCryptoWriter::new(write);
-        Self::new(reader, writer)
+        Ok(Self::new(reader, writer))
     }
 
     fn enable_encryption(

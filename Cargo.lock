@@ -311,6 +311,7 @@ dependencies = [
  "aes",
  "cfb8",
  "cipher",
+ "io-ext",
  "tokio",
 ]
 

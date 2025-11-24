@@ -8,9 +8,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-aes = { workspace = true }
+aes.workspace = true
 cfb8 = { workspace = true, features = ["std"] }
-cipher = { workspace = true }
+cipher.workspace = true
+io-ext.workspace = true
 tokio = { workspace = true, features = ["io-util"] }
 
 [lints]

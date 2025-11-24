@@ -1,5 +1,6 @@
 use std::io::Result;
 
+use io_ext::AsyncPeek;
 use tokio::io::{
     AsyncRead,
     AsyncWrite,
@@ -44,7 +45,7 @@ impl<R, W> PacketDuplex<R, W> {
 
 impl<R, W> PacketDuplex<R, W>
 where
-    R: AsyncRead + Unpin,
+    R: AsyncRead + AsyncPeek + Unpin,
 {
     pub async fn read_packet(&mut self) -> Result<(Packet<'static>, usize)> {
         self.reader.read_packet().await

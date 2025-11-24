@@ -1,7 +1,4 @@
-use std::io::{
-    Result,
-    Write,
-};
+use std::io::Result;
 use std::pin::Pin;
 use std::task::{
     Context,
@@ -40,31 +37,6 @@ impl<W> AsyncCryptoWriter<W> {
     ) {
         self.cfb8 = Some(Aes128Cfb8Enc::new(key.into(), iv.into()));
     }
-}
-
-impl<W: Write> Write for AsyncCryptoWriter<W> {
-    fn write(
-        &mut self,
-        buf: &[u8],
-    ) -> Result<usize> {
-        if let Some(enc) = &mut self.cfb8 {
-            let mut tmp = vec![0_u8; buf.len()];
-
-            for i in 0..buf.len() {
-                let in_block = GenericArray::from_slice(&buf[i..=i]);
-                let out_block = GenericArray::from_mut_slice(&mut tmp[i..=i]);
-
-                enc.encrypt_block_b2b_mut(in_block, out_block);
-            }
-
-            self.inner.write_all(&tmp)?;
-            Ok(tmp.len())
-        } else {
-            self.inner.write(buf)
-        }
-    }
-
-    fn flush(&mut self) -> Result<()> { self.inner.flush() }
 }
 
 impl<W: AsyncWrite + Unpin> AsyncWrite for AsyncCryptoWriter<W> {

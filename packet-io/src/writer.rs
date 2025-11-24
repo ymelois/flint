@@ -8,7 +8,7 @@ use frame_io::{
     Frame,
     FrameWriter,
 };
-use io_ext::AsyncWriteVarint as _;
+use io_ext::AsyncWriteExt as _;
 use tokio::io::{
     AsyncWrite,
     AsyncWriteExt as _,
@@ -50,6 +50,14 @@ impl<W: AsyncWrite + Unpin> PacketWriter<W> {
         packet: P,
     ) -> Result<usize> {
         let packet = packet.as_ref();
+
+        if packet.is_legacy() {
+            let data = packet.data();
+            let frame = Frame::LegacyRef {
+                data,
+            };
+            return self.frame_writer.write_frame(frame).await;
+        }
 
         let mut data = Cursor::new(Vec::new());
         data.write_varint(packet.id()).await?;

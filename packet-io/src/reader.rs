@@ -5,7 +5,10 @@ use std::io::{
 
 use async_compression::tokio::bufread::ZlibDecoder;
 use frame_io::FrameReader;
-use io_ext::AsyncReadVarint as _;
+use io_ext::{
+    AsyncPeek,
+    AsyncReadExt as _,
+};
 use tokio::io::{
     AsyncRead,
     AsyncReadExt as _,
@@ -36,9 +39,19 @@ impl<R> PacketReader<R> {
     pub fn get_mut(&mut self) -> &mut R { self.frame_reader.get_mut() }
 }
 
-impl<R: AsyncRead + Unpin> PacketReader<R> {
+impl<R: AsyncRead + AsyncPeek + Unpin> PacketReader<R> {
     pub async fn read_packet(&mut self) -> Result<(Packet<'static>, usize)> {
         let (frame, read_bytes) = self.frame_reader.read_frame().await?;
+
+        if frame.is_legacy() {
+            let data = frame.data().to_vec();
+            let data_len = data.len();
+            let packet = Packet::LegacyOwned {
+                data,
+            };
+            return Ok((packet, data_len));
+        }
+
         let frame_len = frame.data().len();
 
         let mut frame = Cursor::new(frame.data());

@@ -14,7 +14,7 @@ use super::{
     SEGMENT_MASK,
 };
 
-pub trait AsyncReadVarint: AsyncRead + Unpin {
+pub trait AsyncReadExt: AsyncRead + Unpin {
     fn read_varint(&mut self) -> impl Future<Output = Result<(i32, usize)>> {
         async {
             let mut value = 0;
@@ -49,4 +49,4 @@ pub trait AsyncReadVarint: AsyncRead + Unpin {
     }
 }
 
-impl<R: AsyncRead + Unpin> AsyncReadVarint for R {}
+impl<R: AsyncRead + Unpin> AsyncReadExt for R {}

@@ -120,19 +120,25 @@ async fn run() {
                     }
                 };
 
-                if let Err(err) = client.set_nodelay(true) {
-                    error!("Failed to set nodelay on client: {}", err);
-                    return;
-                }
+                let client = match PacketDuplex::try_from_stream(client) {
+                    Ok(client) => client,
+                    Err(err) => {
+                        error!("Failed to create PacketDuplex for client: {}", err);
+                        return;
+                    }
+                };
 
-                if let Err(err) = server.set_nodelay(true) {
-                    error!("Failed to set nodelay on server: {}", err);
-                    return;
-                }
+                let server = match PacketDuplex::try_from_stream(server) {
+                    Ok(server) => server,
+                    Err(err) => {
+                        error!("Failed to create PacketDuplex for server: {}", err);
+                        return;
+                    }
+                };
 
                 let mut connection_context = ConnectionContext {
-                    client: PacketDuplex::from_stream(client),
-                    server: PacketDuplex::from_stream(server),
+                    client,
+                    server,
                     stage: ConnectionStage::Handshake,
                 };
 
@@ -165,7 +171,7 @@ async fn handle_connection(
                 let packet = match result {
                     Ok((packet, _)) => packet,
                     Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
-                        debug!("Stream closed");
+                        debug!("Client stream closed");
                         break;
                     }
                     Err(err) => {
@@ -197,7 +203,7 @@ async fn handle_connection(
                 let packet = match result {
                     Ok((packet, _)) => packet,
                     Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
-                        debug!("Stream closed");
+                        debug!("Server stream closed");
                         break;
                     }
                     Err(err) => {
@@ -267,6 +273,7 @@ async fn handle_packet(
         direction,
         packet,
         [
+            handler::legacy_handler,
             handler::stage_handler,
             handler::compression_handler,
             handler::encryption_handler,
