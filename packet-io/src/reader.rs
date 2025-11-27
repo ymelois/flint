@@ -37,6 +37,13 @@ impl<R> PacketReader<R> {
     pub fn get_ref(&mut self) -> &R { self.frame_reader.get_ref() }
 
     pub fn get_mut(&mut self) -> &mut R { self.frame_reader.get_mut() }
+
+    pub fn maybe_legacy(
+        &mut self,
+        maybe_legacy: bool,
+    ) {
+        self.frame_reader.maybe_legacy(maybe_legacy);
+    }
 }
 
 impl<R: AsyncRead + AsyncPeek + Unpin> PacketReader<R> {

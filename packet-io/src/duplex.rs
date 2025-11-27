@@ -41,6 +41,13 @@ impl<R, W> PacketDuplex<R, W> {
         self.reader.disable_compression();
         self.writer.unset_compression();
     }
+
+    pub fn maybe_legacy(
+        &mut self,
+        maybe_legacy: bool,
+    ) {
+        self.reader.maybe_legacy(maybe_legacy);
+    }
 }
 
 impl<R, W> PacketDuplex<R, W>

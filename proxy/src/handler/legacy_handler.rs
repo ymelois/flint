@@ -5,6 +5,7 @@ use super::Status;
 use crate::Direction;
 use crate::context::{
     ConnectionContext,
+    ConnectionStage,
     PlayerContext,
     ProxyContext,
 };
@@ -17,7 +18,13 @@ pub async fn legacy_handler(
     direction: Direction,
     packet: &Packet<'static>,
 ) -> Result<Status, Error> {
+    if conn_context.stage != ConnectionStage::Handshake {
+        return Ok(Status::Pass);
+    }
+
     if !packet.is_legacy() {
+        conn_context.client.maybe_legacy(false);
+        conn_context.server.maybe_legacy(false);
         return Ok(Status::Pass);
     }
 

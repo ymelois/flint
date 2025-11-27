@@ -14,18 +14,27 @@ use super::Frame;
 #[derive(Debug)]
 pub struct FrameReader<R> {
     inner: R,
+    maybe_legacy: bool,
 }
 
 impl<R> FrameReader<R> {
     pub fn new(inner: R) -> Self {
         Self {
             inner,
+            maybe_legacy: true,
         }
     }
 
     pub fn get_ref(&mut self) -> &R { &self.inner }
 
     pub fn get_mut(&mut self) -> &mut R { &mut self.inner }
+
+    pub fn maybe_legacy(
+        &mut self,
+        maybe_legacy: bool,
+    ) {
+        self.maybe_legacy = maybe_legacy;
+    }
 }
 
 impl<R: AsyncRead + AsyncPeek + Unpin> FrameReader<R> {
@@ -33,7 +42,7 @@ impl<R: AsyncRead + AsyncPeek + Unpin> FrameReader<R> {
         let byte = self.inner.peek().await?;
 
         // Check whether we received a legacy packet
-        if byte == 0xFE {
+        if self.maybe_legacy && byte == 0xFE {
             // https://minecraft.wiki/w/Java_Edition_protocol/Server_List_Ping#Client_to_server
             // FE: packet identifier for a server list ping
             // 01: server list ping's payload (always 1)
@@ -59,7 +68,7 @@ impl<R: AsyncRead + AsyncPeek + Unpin> FrameReader<R> {
                 },
                 29 + remaining_len,
             ));
-        } else if byte == 0xFF {
+        } else if self.maybe_legacy && byte == 0xFF {
             // https://minecraft.wiki/w/Java_Edition_protocol/Server_List_Ping#Server_to_client
             // FF: server kick packet identifier
             // XX XX: length of the rest of the data
