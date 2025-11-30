@@ -36,11 +36,12 @@ impl Encode for Handshake {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.protocol_version);
-        encoder.encode_str(&self.server_address);
-        encoder.encode_u16(self.server_port);
-        self.intent.encode(encoder);
+    ) -> Result<()> {
+        encoder.encode_varint(self.protocol_version)?;
+        encoder.encode_str(&self.server_address)?;
+        encoder.encode_u16(self.server_port)?;
+        self.intent.encode(encoder)?;
+        Ok(())
     }
 }
 
@@ -68,11 +69,12 @@ impl Encode for Intent {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Intent::Status => 1,
             Intent::Login => 2,
             Intent::Transfer => 3,
-        });
+        })?;
+        Ok(())
     }
 }

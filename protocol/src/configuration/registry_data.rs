@@ -27,7 +27,8 @@ impl Encode for RegistryData {
     fn encode<E: Encoder>(
         &self,
         _encoder: &mut E,
-    ) {
+    ) -> Result<()> {
+        Ok(())
     }
 }
 
@@ -50,8 +51,9 @@ impl Encode for Entry {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.id);
-        encoder.encode_bytes(&self.data);
+    ) -> Result<()> {
+        encoder.encode_str(&self.id)?;
+        encoder.encode_bytes(&self.data)?;
+        Ok(())
     }
 }

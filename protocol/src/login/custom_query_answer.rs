@@ -35,14 +35,16 @@ impl Encode for CustomQueryAnswer {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.message_id);
+    ) -> Result<()> {
+        encoder.encode_varint(self.message_id)?;
 
         if let Some(data) = &self.data {
-            encoder.encode_bool(true);
-            encoder.encode_bytes(data);
+            encoder.encode_bool(true)?;
+            encoder.encode_bytes(data)?;
         } else {
-            encoder.encode_bool(false);
+            encoder.encode_bool(false)?;
         }
+
+        Ok(())
     }
 }

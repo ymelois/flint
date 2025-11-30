@@ -27,8 +27,9 @@ impl Encode for Key {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_bytes(&self.shared_secret);
-        encoder.encode_bytes(&self.verify_token);
+    ) -> Result<()> {
+        encoder.encode_bytes(&self.shared_secret)?;
+        encoder.encode_bytes(&self.verify_token)?;
+        Ok(())
     }
 }

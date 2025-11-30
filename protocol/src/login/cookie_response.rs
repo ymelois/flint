@@ -35,14 +35,16 @@ impl Encode for CookieResponse {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.key);
+    ) -> Result<()> {
+        encoder.encode_str(&self.key)?;
 
         if let Some(payload) = &self.payload {
-            encoder.encode_bool(true);
-            encoder.encode_bytes(payload);
+            encoder.encode_bool(true)?;
+            encoder.encode_bytes(payload)?;
         } else {
-            encoder.encode_bool(false);
+            encoder.encode_bool(false)?;
         }
+
+        Ok(())
     }
 }

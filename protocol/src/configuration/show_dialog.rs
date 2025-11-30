@@ -25,7 +25,8 @@ impl Encode for ShowDialog {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_bytes(&self.dialog);
+    ) -> Result<()> {
+        encoder.encode_bytes(&self.dialog)?;
+        Ok(())
     }
 }

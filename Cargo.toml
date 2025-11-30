@@ -30,7 +30,6 @@ frame-io = { path = "frame-io" }
 io-ext = { path = "io-ext" }
 key-exchange = { path = "key-exchange" }
 md5 = "0.8.0"
-miniserde = "0.1.43"
 packet-io = { path = "packet-io" }
 parking_lot = "0.12.4"
 protocol = { path = "protocol" }
@@ -42,6 +41,8 @@ reqwest = { version = "0.12.23", default-features = false, features = [
   "system-proxy"
 ] }
 rsa = "0.9.8"
+serde = "1.0.228"
+serde_json = "1.0.145"
 sha1 = "0.10.6"
 thiserror = "2.0.16"
 tokio = "1.48.0"
@@ -52,7 +53,7 @@ tracing-subscriber = { version = "0.3.19", default-features = false, features = 
   "fmt",
   "smallvec"
 ] }
-uuid = { git = "https://github.com/uuid-rs/uuid.git", rev = "refs/pull/846/head" }
+uuid = "1.18.1"
 
 [workspace.lints.clippy]
 allow_attributes_without_reason = "deny"

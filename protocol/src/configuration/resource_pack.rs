@@ -32,9 +32,10 @@ impl Encode for ResourcePack {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.uuid.encode(encoder);
-        self.result.encode(encoder);
+    ) -> Result<()> {
+        self.uuid.encode(encoder)?;
+        self.result.encode(encoder)?;
+        Ok(())
     }
 }
 
@@ -71,7 +72,7 @@ impl Encode for OpResult {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Self::SuccessfullyDownloaded => 0,
             Self::Declined => 1,
@@ -81,6 +82,7 @@ impl Encode for OpResult {
             Self::InvalidUrl => 5,
             Self::FailedToReload => 6,
             Self::Discarded => 7,
-        });
+        })?;
+        Ok(())
     }
 }

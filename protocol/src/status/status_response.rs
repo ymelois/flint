@@ -1,4 +1,4 @@
-use miniserde::{
+use serde::{
     Deserialize,
     Serialize,
 };
@@ -12,10 +12,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Result;
 use crate::types::TextComponent;
 
 #[derive(Debug)]
@@ -53,8 +50,7 @@ pub struct Player {
 impl Decode for StatusResponse {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         let raw_response = decoder.decode_string()?;
-        let response = miniserde::json::from_str(&raw_response)
-            .map_err(|_| Error::custom("Malformed JSON"))?;
+        let response = serde_json::from_str(&raw_response)?;
 
         Ok(Self {
             response,
@@ -66,9 +62,9 @@ impl Encode for StatusResponse {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        let raw_response = miniserde::json::to_string(&self.response);
-
-        encoder.encode_str(&raw_response);
+    ) -> Result<()> {
+        let raw_response = serde_json::to_string(&self.response)?;
+        encoder.encode_str(&raw_response)?;
+        Ok(())
     }
 }

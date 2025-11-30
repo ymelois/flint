@@ -27,8 +27,9 @@ impl Encode for Transfer {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.host);
-        encoder.encode_varint(self.port);
+    ) -> Result<()> {
+        encoder.encode_str(&self.host)?;
+        encoder.encode_varint(self.port)?;
+        Ok(())
     }
 }

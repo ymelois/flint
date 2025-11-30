@@ -25,10 +25,9 @@ impl Encode for ClientboundSelectKnownPacks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_slice_with(&self.known_packs, |encoder, pack| {
-            pack.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_slice_with(&self.known_packs, |encoder, pack| pack.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -53,9 +52,10 @@ impl Encode for Pack {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.namespace);
-        encoder.encode_str(&self.id);
-        encoder.encode_str(&self.version);
+    ) -> Result<()> {
+        encoder.encode_str(&self.namespace)?;
+        encoder.encode_str(&self.id)?;
+        encoder.encode_str(&self.version)?;
+        Ok(())
     }
 }

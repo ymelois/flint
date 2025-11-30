@@ -35,11 +35,10 @@ impl Encode for PlayerInfoUpdate {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_u8(self.actions);
-        encoder.encode_slice_with(&self.players, |encoder, player| {
-            player.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_u8(self.actions)?;
+        encoder.encode_slice_with(&self.players, |encoder, player| player.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -65,9 +64,10 @@ impl Encode for Player {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.uuid.encode(encoder);
-        self.actions.encode(encoder);
+    ) -> Result<()> {
+        self.uuid.encode(encoder)?;
+        self.actions.encode(encoder)?;
+        Ok(())
     }
 }
 
@@ -115,11 +115,11 @@ impl Encode for PlayerActions {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         macro_rules! encode_if {
             ($option:expr) => {
                 if let Some(value) = $option {
-                    value.encode(encoder);
+                    value.encode(encoder)?;
                 }
             };
         }
@@ -132,6 +132,8 @@ impl Encode for PlayerActions {
         encode_if!(&self.update_display_name);
         encode_if!(&self.update_list_priority);
         encode_if!(&self.update_hat);
+
+        Ok(())
     }
 }
 
@@ -154,11 +156,10 @@ impl Encode for AddPlayer {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.name);
-        encoder.encode_slice_with(&self.property, |encoder, property| {
-            property.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_str(&self.name)?;
+        encoder.encode_slice_with(&self.property, |encoder, property| property.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -179,10 +180,9 @@ impl Encode for InitializeChat {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_prefixed_option_with(&self.data, |encoder, data| {
-            data.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_prefixed_option_with(&self.data, |encoder, data| data.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -203,8 +203,9 @@ impl Encode for UpdateGameMode {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.game_mode);
+    ) -> Result<()> {
+        encoder.encode_varint(self.game_mode)?;
+        Ok(())
     }
 }
 
@@ -225,8 +226,9 @@ impl Encode for UpdateListed {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_bool(self.listed);
+    ) -> Result<()> {
+        encoder.encode_bool(self.listed)?;
+        Ok(())
     }
 }
 
@@ -247,8 +249,9 @@ impl Encode for UpdateLatency {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.ping);
+    ) -> Result<()> {
+        encoder.encode_varint(self.ping)?;
+        Ok(())
     }
 }
 
@@ -269,10 +272,11 @@ impl Encode for UpdateDisplayName {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_prefixed_option_with(&self.display_name, |encoder, display_name| {
-            display_name.encode(encoder);
-        });
+            display_name.encode(encoder)
+        })?;
+        Ok(())
     }
 }
 
@@ -293,8 +297,9 @@ impl Encode for UpdateListPriority {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.priority);
+    ) -> Result<()> {
+        encoder.encode_varint(self.priority)?;
+        Ok(())
     }
 }
 
@@ -315,8 +320,9 @@ impl Encode for UpdateHat {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_bool(self.visible);
+    ) -> Result<()> {
+        encoder.encode_bool(self.visible)?;
+        Ok(())
     }
 }
 
@@ -343,10 +349,11 @@ impl Encode for Data {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.chat_session_id.encode(encoder);
-        encoder.encode_i64(self.public_key_expiry_time);
-        encoder.encode_bytes(&self.encoded_public_key);
-        encoder.encode_bytes(&self.public_key_signature);
+    ) -> Result<()> {
+        self.chat_session_id.encode(encoder)?;
+        encoder.encode_i64(self.public_key_expiry_time)?;
+        encoder.encode_bytes(&self.encoded_public_key)?;
+        encoder.encode_bytes(&self.public_key_signature)?;
+        Ok(())
     }
 }

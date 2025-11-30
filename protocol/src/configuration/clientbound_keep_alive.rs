@@ -25,7 +25,8 @@ impl Encode for ClientboundKeepAlive {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_i64(self.id);
+    ) -> Result<()> {
+        encoder.encode_i64(self.id)?;
+        Ok(())
     }
 }

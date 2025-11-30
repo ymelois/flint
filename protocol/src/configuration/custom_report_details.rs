@@ -25,10 +25,9 @@ impl Encode for CustomReportDetails {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_slice_with(&self.details, |encoder, detail| {
-            detail.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_slice_with(&self.details, |encoder, detail| detail.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -51,8 +50,9 @@ impl Encode for Detail {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.title);
-        encoder.encode_str(&self.description);
+    ) -> Result<()> {
+        encoder.encode_str(&self.title)?;
+        encoder.encode_str(&self.description)?;
+        Ok(())
     }
 }

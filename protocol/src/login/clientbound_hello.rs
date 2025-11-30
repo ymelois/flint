@@ -31,10 +31,11 @@ impl Encode for ClientboundHello {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.server_id);
-        encoder.encode_bytes(&self.public_key);
-        encoder.encode_bytes(&self.verify_token);
-        encoder.encode_bool(self.should_authenticate);
+    ) -> Result<()> {
+        encoder.encode_str(&self.server_id)?;
+        encoder.encode_bytes(&self.public_key)?;
+        encoder.encode_bytes(&self.verify_token)?;
+        encoder.encode_bool(self.should_authenticate)?;
+        Ok(())
     }
 }

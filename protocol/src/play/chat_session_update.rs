@@ -29,9 +29,10 @@ impl Encode for ChatSessionUpdate {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.session_id.encode(encoder);
-        self.public_key.encode(encoder);
+    ) -> Result<()> {
+        self.session_id.encode(encoder)?;
+        self.public_key.encode(encoder)?;
+        Ok(())
     }
 }
 
@@ -56,9 +57,10 @@ impl Encode for PublicKey {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_i64(self.expires_at);
-        encoder.encode_bytes(&self.public_key);
-        encoder.encode_bytes(&self.key_signature);
+    ) -> Result<()> {
+        encoder.encode_i64(self.expires_at)?;
+        encoder.encode_bytes(&self.public_key)?;
+        encoder.encode_bytes(&self.key_signature)?;
+        Ok(())
     }
 }

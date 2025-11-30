@@ -25,7 +25,8 @@ impl Encode for CookieRequest {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.key);
+    ) -> Result<()> {
+        encoder.encode_str(&self.key)?;
+        Ok(())
     }
 }

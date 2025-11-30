@@ -1,3 +1,11 @@
+use std::fmt;
+
+use serde::{
+    Deserialize,
+    Serialize,
+    de,
+};
+
 use crate::dec::{
     Decode,
     Decoder,
@@ -6,12 +14,9 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Result;
 
-#[derive(Debug, miniserde::Serialize)]
+#[derive(Debug, Serialize)]
 pub struct TextComponent {
     pub text: String,
     pub color: Option<String>,
@@ -21,7 +26,8 @@ pub struct TextComponent {
 impl Decode for TextComponent {
     fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
         let raw = decoder.decode_string()?;
-        miniserde::json::from_str(&raw).map_err(|_| Error::custom("Malformed JSON"))
+        let value = serde_json::from_str(&raw)?;
+        Ok(value)
     }
 }
 
@@ -29,122 +35,118 @@ impl Encode for TextComponent {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        let raw = miniserde::json::to_string(&self);
-        encoder.encode_str(&raw);
+    ) -> Result<()> {
+        let raw = serde_json::to_string(&self)?;
+        encoder.encode_str(&raw)?;
+        Ok(())
     }
 }
 
-impl miniserde::Deserialize for TextComponent {
-    fn begin(out: &mut Option<Self>) -> &mut dyn miniserde::de::Visitor {
-        use std::collections::VecDeque;
+impl<'de> Deserialize<'de> for TextComponent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(TextComponentVisitor)
+    }
+}
 
-        use miniserde::de::{
-            Deserialize,
-            Map,
-            Seq,
-            Visitor,
+struct TextComponentVisitor;
+
+impl<'de> de::Visitor<'de> for TextComponentVisitor {
+    type Value = TextComponent;
+
+    fn expecting(
+        &self,
+        formatter: &mut fmt::Formatter,
+    ) -> fmt::Result {
+        formatter.write_str("a text component")
+    }
+
+    fn visit_str<E>(
+        self,
+        v: &str,
+    ) -> Result<Self::Value, E>
+    where
+        E: de::Error,
+    {
+        Ok(TextComponent {
+            text: v.to_owned(),
+            color: None,
+            extra: None,
+        })
+    }
+
+    fn visit_string<E>(
+        self,
+        v: String,
+    ) -> Result<Self::Value, E>
+    where
+        E: de::Error,
+    {
+        Ok(TextComponent {
+            text: v,
+            color: None,
+            extra: None,
+        })
+    }
+
+    fn visit_seq<A>(
+        self,
+        mut seq: A,
+    ) -> Result<Self::Value, A::Error>
+    where
+        A: de::SeqAccess<'de>,
+    {
+        let mut result: TextComponent = seq
+            .next_element()?
+            .ok_or_else(|| de::Error::invalid_length(0, &self))?;
+
+        let mut vec = match seq.size_hint() {
+            Some(size) => Vec::with_capacity(size),
+            None => Vec::new(),
         };
-        use miniserde::{
-            Error,
-            Result,
-            make_place,
-        };
 
-        make_place!(Place);
+        while let Some(elem) = seq.next_element()? {
+            vec.push(elem);
+        }
 
-        impl Visitor for Place<TextComponent> {
-            fn string(
-                &mut self,
-                s: &str,
-            ) -> Result<()> {
-                self.out = Some(TextComponent {
-                    text: s.to_owned(),
-                    color: None,
-                    extra: None,
-                });
-                Ok(())
-            }
-
-            fn seq(&mut self) -> Result<Box<dyn Seq + '_>> {
-                Ok(Box::new(TextComponentSeq {
-                    out: &mut self.out,
-                    vec: VecDeque::new(),
-                    element: None,
-                }))
-            }
-
-            fn map(&mut self) -> Result<Box<dyn Map + '_>> {
-                Ok(Box::new(TextComponentMap {
-                    out: &mut self.out,
-                    text: None,
-                    color: None,
-                    extra: None,
-                }))
+        if !vec.is_empty() {
+            match &mut result.extra {
+                None => result.extra = Some(vec),
+                Some(extra) => extra.extend(vec),
             }
         }
 
-        struct TextComponentSeq<'de> {
-            out: &'de mut Option<TextComponent>,
-            vec: VecDeque<TextComponent>,
-            element: Option<TextComponent>,
-        }
+        Ok(result)
+    }
 
-        impl Seq for TextComponentSeq<'_> {
-            fn element(&mut self) -> Result<&mut dyn Visitor> {
-                self.vec.extend(self.element.take());
-                Ok(Deserialize::begin(&mut self.element))
-            }
+    fn visit_map<A>(
+        self,
+        mut map: A,
+    ) -> Result<Self::Value, A::Error>
+    where
+        A: de::MapAccess<'de>,
+    {
+        let mut text: Option<String> = None;
+        let mut color: Option<String> = None;
+        let mut extra: Option<Vec<TextComponent>> = None;
 
-            fn finish(&mut self) -> Result<()> {
-                self.vec.extend(self.element.take());
-                if let Some(mut first) = self.vec.pop_front() {
-                    match &mut first.extra {
-                        None => first.extra = Some(self.vec.drain(..).collect()),
-                        Some(extra) => extra.extend(self.vec.drain(..)),
-                    }
-                    *self.out = Some(first);
-                    Ok(())
-                } else {
-                    Err(Error)
-                }
+        while let Some(key) = map.next_key()? {
+            match key {
+                "text" => text = Some(map.next_value()?),
+                "color" => color = Some(map.next_value()?),
+                "extra" => extra = Some(map.next_value()?),
+                _ => {}
             }
         }
 
-        struct TextComponentMap<'de> {
-            out: &'de mut Option<TextComponent>,
-            text: Option<String>,
-            color: Option<String>,
-            extra: Option<Vec<TextComponent>>,
-        }
+        let text = text.ok_or_else(|| de::Error::missing_field("text"))?;
 
-        impl miniserde::de::Map for TextComponentMap<'_> {
-            fn key(
-                &mut self,
-                k: &str,
-            ) -> miniserde::Result<&mut dyn Visitor> {
-                match k {
-                    "text" => Ok(Deserialize::begin(&mut self.text)),
-                    "color" => Ok(Deserialize::begin(&mut self.color)),
-                    "extra" => Ok(Deserialize::begin(&mut self.extra)),
-                    _ => Err(Error),
-                }
-            }
-
-            fn finish(&mut self) -> miniserde::Result<()> {
-                if let Some(text) = self.text.take() {
-                    *self.out = Some(TextComponent {
-                        text,
-                        color: self.color.take(),
-                        extra: self.extra.take(),
-                    });
-                    Ok(())
-                } else {
-                    Err(Error)
-                }
-            }
-        }
-
-        Place::new(out)
+        Ok(TextComponent {
+            text,
+            color,
+            extra,
+        })
     }
 }

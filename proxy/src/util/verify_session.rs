@@ -1,5 +1,5 @@
-use miniserde::Deserialize;
 use protocol::login::login_finished::Property;
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::{
@@ -37,7 +37,7 @@ where
     }
 
     let raw: String = response.text().await?;
-    let payload: Payload = miniserde::json::from_str(&raw).map_err(|_| Error::SessionServer {
+    let payload: Payload = serde_json::from_str(&raw).map_err(|_| Error::SessionServer {
         message: "Malformed JSON".to_owned(),
     })?;
 

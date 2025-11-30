@@ -1,4 +1,8 @@
 use super::Encoder;
+use crate::error::{
+    Error,
+    Result,
+};
 
 const SEGMENT_MASK: u8 = 0b0111_1111;
 const CONTINUE_MASK: u8 = 0b1000_0000;
@@ -18,15 +22,11 @@ impl ByteEncoder {
     fn encode_len(
         &mut self,
         len: usize,
-    ) {
-        assert!(len <= 0xFFFF_FFFF, "Length exceeds maximum value");
+    ) -> Result<()> {
+        let len = i32::try_from(len).map_err(|_| Error::InvalidLength)?;
+        self.encode_varint(len)?;
 
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "we've asserted that the length is within the bounds"
-        )]
-        let len = len.cast_signed() as i32;
-        self.encode_varint(len);
+        Ok(())
     }
 }
 
@@ -34,204 +34,222 @@ impl Encoder for ByteEncoder {
     fn encode_bool(
         &mut self,
         value: bool,
-    ) {
-        self.encode_u8(u8::from(value));
+    ) -> Result<()> {
+        self.encode_u8(u8::from(value))
     }
 
     fn encode_i8(
         &mut self,
         value: i8,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_i16(
         &mut self,
         value: i16,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_i32(
         &mut self,
         value: i32,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_i64(
         &mut self,
         value: i64,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_i128(
         &mut self,
         value: i128,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_u8(
         &mut self,
         value: u8,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_u16(
         &mut self,
         value: u16,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_u32(
         &mut self,
         value: u32,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_u64(
         &mut self,
         value: u64,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_u128(
         &mut self,
         value: u128,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_f32(
         &mut self,
         value: f32,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_f64(
         &mut self,
         value: f64,
-    ) {
+    ) -> Result<()> {
         self.buffer
             .extend_from_slice(value.to_be_bytes().as_slice());
+        Ok(())
     }
 
     fn encode_option_with<T, F>(
         &mut self,
         value: &Option<T>,
         mut f: F,
-    ) where
+    ) -> Result<()>
+    where
         Self: Sized,
-        F: FnMut(&mut Self, &T),
+        F: FnMut(&mut Self, &T) -> Result<()>,
     {
         match value {
-            Some(v) => {
-                f(self, v);
-            }
-            None => {
-                self.encode_bool(false);
-            }
+            Some(v) => f(self, v)?,
+            None => self.encode_bool(false)?,
         }
+        Ok(())
     }
 
     fn encode_prefixed_option_with<T, F>(
         &mut self,
         value: &Option<T>,
         mut f: F,
-    ) where
+    ) -> Result<()>
+    where
         Self: Sized,
-        F: FnMut(&mut Self, &T),
+        F: FnMut(&mut Self, &T) -> Result<()>,
     {
         match value {
             Some(v) => {
-                self.encode_bool(true);
-                f(self, v);
+                self.encode_bool(true)?;
+                f(self, v)?;
             }
-            None => {
-                self.encode_bool(false);
-            }
+            None => self.encode_bool(false)?,
         }
+
+        Ok(())
     }
 
     fn encode_bytes(
         &mut self,
         value: &[u8],
-    ) {
-        self.encode_len(value.len());
+    ) -> Result<()> {
+        self.encode_len(value.len())?;
         self.buffer.extend_from_slice(value);
+        Ok(())
     }
 
     fn encode_all_bytes(
         &mut self,
         value: &[u8],
-    ) {
+    ) -> Result<()> {
         self.buffer.extend_from_slice(value);
+        Ok(())
     }
 
     fn encode_slice_with<T, F>(
         &mut self,
         value: &[T],
         mut f: F,
-    ) where
-        F: FnMut(&mut Self, &T),
+    ) -> Result<()>
+    where
+        F: FnMut(&mut Self, &T) -> Result<()>,
     {
-        self.encode_len(value.len());
+        self.encode_len(value.len())?;
         for item in value {
-            f(self, item);
+            f(self, item)?;
         }
+        Ok(())
     }
 
     fn encode_str(
         &mut self,
         value: &str,
-    ) {
-        self.encode_len(value.len());
+    ) -> Result<()> {
+        self.encode_len(value.len())?;
         self.buffer.extend_from_slice(value.as_bytes());
+        Ok(())
     }
 
     fn encode_varint(
         &mut self,
         value: i32,
-    ) {
+    ) -> Result<()> {
         let mut value = value.cast_unsigned();
         while value > u32::from(SEGMENT_MASK) {
             let byte = (value & 0xFF) as u8;
-            self.encode_u8(byte & SEGMENT_MASK | CONTINUE_MASK);
+            self.encode_u8(byte & SEGMENT_MASK | CONTINUE_MASK)?;
             value >>= 7;
         }
         let byte = (value & 0xFF) as u8;
-        self.encode_u8(byte);
+        self.encode_u8(byte)?;
+        Ok(())
     }
 
     fn encode_varlong(
         &mut self,
         value: i64,
-    ) {
+    ) -> Result<()> {
         let mut value = value.cast_unsigned();
         while value > u64::from(SEGMENT_MASK) {
             let byte = (value & 0xFF) as u8;
-            self.encode_u8(byte & SEGMENT_MASK | CONTINUE_MASK);
+            self.encode_u8(byte & SEGMENT_MASK | CONTINUE_MASK)?;
             value >>= 7;
         }
         let byte = (value & 0xFF) as u8;
-        self.encode_u8(byte);
+        self.encode_u8(byte)?;
+        Ok(())
     }
 }

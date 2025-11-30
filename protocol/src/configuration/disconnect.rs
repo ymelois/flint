@@ -26,7 +26,8 @@ impl Encode for Disconnect {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.reason.encode(encoder);
+    ) -> Result<()> {
+        self.reason.encode(encoder)?;
+        Ok(())
     }
 }

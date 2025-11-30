@@ -27,7 +27,8 @@ impl Encode for ResourcePackPop {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.uuid.encode(encoder);
+    ) -> Result<()> {
+        self.uuid.encode(encoder)?;
+        Ok(())
     }
 }

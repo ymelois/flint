@@ -26,7 +26,8 @@ impl Encode for ServerboundSelectKnownPacks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_slice_with(&self.known_packs, |encoder, pack| pack.encode(encoder));
+    ) -> Result<()> {
+        encoder.encode_slice_with(&self.known_packs, |encoder, pack| pack.encode(encoder))?;
+        Ok(())
     }
 }

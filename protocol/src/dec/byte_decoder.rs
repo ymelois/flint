@@ -59,7 +59,7 @@ impl<'de> ByteDecoder<'de> {
 
     fn decode_len(&mut self) -> Result<usize> {
         let len = self.decode_varint()?;
-        usize::try_from(len).map_err(|_| Error::NegativeLength)
+        usize::try_from(len).map_err(|_| Error::InvalidLength)
     }
 }
 

@@ -10,10 +10,12 @@ pub enum Error {
     InvalidVarint,
     #[error("Invalid varlong")]
     InvalidVarlong,
-    #[error("Negative length")]
-    NegativeLength,
+    #[error("Invalid length")]
+    InvalidLength,
     #[error("Invalid UTF-8")]
     InvalidUtf8,
+    #[error("Invalid JSON")]
+    InvalidJson(#[from] serde_json::Error),
 }
 
 impl Error {

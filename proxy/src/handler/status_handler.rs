@@ -89,7 +89,7 @@ async fn handle_status(
 
             conn_context
                 .client
-                .write_packet(status_response.to_packet())
+                .write_packet(status_response.to_packet()?)
                 .await?;
 
             Ok(Status::Continue)

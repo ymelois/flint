@@ -27,10 +27,11 @@ impl Encode for CookieResponse {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.key);
+    ) -> Result<()> {
+        encoder.encode_str(&self.key)?;
         encoder.encode_prefixed_option_with(&self.payload, |encoder, payload| {
-            encoder.encode_bytes(payload);
-        });
+            encoder.encode_bytes(payload)
+        })?;
+        Ok(())
     }
 }

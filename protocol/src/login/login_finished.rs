@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::dec::{
@@ -31,16 +32,17 @@ impl Encode for LoginFinished {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.uuid.encode(encoder);
-        encoder.encode_str(&self.username);
+    ) -> Result<()> {
+        self.uuid.encode(encoder)?;
+        encoder.encode_str(&self.username)?;
         encoder.encode_slice_with(&self.properties, |encoder, property| {
-            property.encode(encoder);
-        });
+            property.encode(encoder)
+        })?;
+        Ok(())
     }
 }
 
-#[derive(Debug, Clone, miniserde::Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Property {
     pub name: String,
     pub value: String,
@@ -61,11 +63,12 @@ impl Encode for Property {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.name);
-        encoder.encode_str(&self.value);
+    ) -> Result<()> {
+        encoder.encode_str(&self.name)?;
+        encoder.encode_str(&self.value)?;
         encoder.encode_prefixed_option_with(&self.signature, |encoder, signature| {
-            encoder.encode_str(signature);
-        });
+            encoder.encode_str(signature)
+        })?;
+        Ok(())
     }
 }

@@ -19,6 +19,7 @@ impl Encode for ResetChat {
     fn encode<E: Encoder>(
         &self,
         _encoder: &mut E,
-    ) {
+    ) -> Result<()> {
+        Ok(())
     }
 }

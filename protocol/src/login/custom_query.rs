@@ -29,9 +29,10 @@ impl Encode for CustomQuery {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.message_id);
-        encoder.encode_str(&self.channel);
-        encoder.encode_all_bytes(&self.data);
+    ) -> Result<()> {
+        encoder.encode_varint(self.message_id)?;
+        encoder.encode_str(&self.channel)?;
+        encoder.encode_all_bytes(&self.data)?;
+        Ok(())
     }
 }

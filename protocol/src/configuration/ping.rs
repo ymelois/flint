@@ -25,7 +25,8 @@ impl Encode for Ping {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_i32(self.id);
+    ) -> Result<()> {
+        encoder.encode_i32(self.id)?;
+        Ok(())
     }
 }

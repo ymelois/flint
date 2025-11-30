@@ -29,8 +29,9 @@ impl Encode for ServerboundHello {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.name);
-        self.uuid.encode(encoder);
+    ) -> Result<()> {
+        encoder.encode_str(&self.name)?;
+        self.uuid.encode(encoder)?;
+        Ok(())
     }
 }

@@ -19,6 +19,7 @@ impl Encode for ConfigurationAcknowledged {
     fn encode<E: Encoder>(
         &self,
         _encoder: &mut E,
-    ) {
+    ) -> Result<()> {
+        Ok(())
     }
 }

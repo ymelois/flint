@@ -60,9 +60,9 @@ impl PacketDuplexExt for PacketDuplex {
 }
 
 pub trait ToPacket: PacketId + Encode + Sized {
-    fn to_packet(&self) -> Packet<'_> {
-        let packet_data = to_bytes(self);
-        Packet::new_owned(Self::ID, packet_data)
+    fn to_packet(&self) -> Result<Packet<'_>> {
+        let packet_data = to_bytes(self)?;
+        Ok(Packet::new_owned(Self::ID, packet_data))
     }
 }
 

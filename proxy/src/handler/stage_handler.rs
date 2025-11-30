@@ -101,7 +101,7 @@ async fn handle_handshake(
 
             conn_context
                 .server
-                .write_packet(handshake.to_packet())
+                .write_packet(handshake.to_packet()?)
                 .await?;
 
             match handshake.intent {

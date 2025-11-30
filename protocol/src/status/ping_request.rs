@@ -25,7 +25,8 @@ impl Encode for PingRequest {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_i64(self.timestamp);
+    ) -> Result<()> {
+        encoder.encode_i64(self.timestamp)?;
+        Ok(())
     }
 }

@@ -27,8 +27,9 @@ impl Encode for CustomClickAction {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.id);
-        encoder.encode_bytes(&self.payload);
+    ) -> Result<()> {
+        encoder.encode_str(&self.id)?;
+        encoder.encode_bytes(&self.payload)?;
+        Ok(())
     }
 }

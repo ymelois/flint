@@ -25,10 +25,9 @@ impl Encode for UpdateTags {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_slice_with(&self.tags, |encoder, tag| {
-            tag.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_slice_with(&self.tags, |encoder, tag| tag.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -51,11 +50,10 @@ impl Encode for Tags {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.registry);
-        encoder.encode_slice_with(&self.tags, |encoder, tag| {
-            tag.encode(encoder);
-        });
+    ) -> Result<()> {
+        encoder.encode_str(&self.registry)?;
+        encoder.encode_slice_with(&self.tags, |encoder, tag| tag.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -78,10 +76,11 @@ impl Encode for Tag {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.name);
+    ) -> Result<()> {
+        encoder.encode_str(&self.name)?;
         encoder.encode_slice_with(&self.entries, |encoder, value| {
-            encoder.encode_varint(*value);
-        });
+            encoder.encode_varint(*value)
+        })?;
+        Ok(())
     }
 }

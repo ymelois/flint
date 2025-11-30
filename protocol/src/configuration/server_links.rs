@@ -29,8 +29,9 @@ impl Encode for ServerLinks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_slice_with(&self.links, |encoder, link| link.encode(encoder));
+    ) -> Result<()> {
+        encoder.encode_slice_with(&self.links, |encoder, link| link.encode(encoder))?;
+        Ok(())
     }
 }
 
@@ -53,9 +54,10 @@ impl Encode for Link {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.label.encode(encoder);
-        encoder.encode_str(&self.url);
+    ) -> Result<()> {
+        self.label.encode(encoder)?;
+        encoder.encode_str(&self.url)?;
+        Ok(())
     }
 }
 
@@ -80,17 +82,18 @@ impl Encode for Label {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         match self {
             Label::Enum(enum_label) => {
-                encoder.encode_bool(true);
-                enum_label.encode(encoder);
+                encoder.encode_bool(true)?;
+                enum_label.encode(encoder)?;
             }
             Label::Custom(text_component) => {
-                encoder.encode_bool(false);
-                text_component.encode(encoder);
+                encoder.encode_bool(false)?;
+                text_component.encode(encoder)?;
             }
         }
+        Ok(())
     }
 }
 
@@ -131,7 +134,7 @@ impl Encode for LabelEnum {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Self::BugReport => 0,
             Self::CommunityGuidelines => 1,
@@ -143,6 +146,7 @@ impl Encode for LabelEnum {
             Self::Forum => 7,
             Self::News => 8,
             Self::Announcements => 9,
-        });
+        })?;
+        Ok(())
     }
 }

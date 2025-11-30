@@ -96,7 +96,7 @@ async fn handle_login(
 
             conn_context
                 .client
-                .write_packet(login_disconnect.to_packet())
+                .write_packet(login_disconnect.to_packet()?)
                 .await?;
 
             Ok(Status::Break)
@@ -113,7 +113,7 @@ async fn handle_login(
 
             conn_context
                 .client
-                .write_packet(login_finished.to_packet())
+                .write_packet(login_finished.to_packet()?)
                 .await?;
 
             Ok(Status::Continue)
@@ -135,7 +135,7 @@ async fn handle_login(
 
             conn_context
                 .client
-                .write_packet(clientbound_hello.to_packet())
+                .write_packet(clientbound_hello.to_packet()?)
                 .await?;
 
             let (next_packet, _) = conn_context.client.read_packet().await?;
@@ -172,7 +172,7 @@ async fn handle_login(
 
             conn_context
                 .server
-                .write_packet(serverbound_hello.to_packet())
+                .write_packet(serverbound_hello.to_packet()?)
                 .await?;
 
             Ok(Status::Continue)
@@ -220,7 +220,7 @@ async fn handle_play(
 
             conn_context
                 .client
-                .write_packet(player_info_update.to_packet())
+                .write_packet(player_info_update.to_packet()?)
                 .await?;
 
             Ok(Status::Continue)

@@ -25,7 +25,8 @@ impl Encode for LoginCompression {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_varint(self.size);
+    ) -> Result<()> {
+        encoder.encode_varint(self.size)?;
+        Ok(())
     }
 }

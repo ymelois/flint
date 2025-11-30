@@ -36,13 +36,14 @@ impl Encode for ResourcePackPush {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        self.uuid.encode(encoder);
-        encoder.encode_str(&self.url);
-        encoder.encode_str(&self.hash);
-        encoder.encode_bool(self.forced);
+    ) -> Result<()> {
+        self.uuid.encode(encoder)?;
+        encoder.encode_str(&self.url)?;
+        encoder.encode_str(&self.hash)?;
+        encoder.encode_bool(self.forced)?;
         encoder.encode_prefixed_option_with(&self.prompt_message, |encoder, prompt_message| {
-            prompt_message.encode(encoder);
-        });
+            prompt_message.encode(encoder)
+        })?;
+        Ok(())
     }
 }

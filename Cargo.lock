@@ -872,28 +872,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
-name = "mini-internal"
-version = "0.1.43"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "560f32b6891d8d9bade8942c45a27694f16d789d3b4b8e6b7135a5240de0a8af"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn",
-]
-
-[[package]]
-name = "miniserde"
-version = "0.1.43"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac79f4123c070de643a7a93b9339abf18c30005c622bf4b1c29c2c0960f52d39"
-dependencies = [
- "itoa",
- "mini-internal",
- "ryu",
-]
-
-[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1093,8 +1071,9 @@ dependencies = [
 name = "protocol"
 version = "0.1.0"
 dependencies = [
- "miniserde",
  "packet-io",
+ "serde",
+ "serde_json",
  "thiserror",
  "uuid",
 ]
@@ -1109,11 +1088,12 @@ dependencies = [
  "fastrand",
  "key-exchange",
  "md5",
- "miniserde",
  "packet-io",
  "parking_lot",
  "protocol",
  "reqwest",
+ "serde",
+ "serde_json",
  "sha1",
  "thiserror",
  "tokio",
@@ -1874,10 +1854,11 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 [[package]]
 name = "uuid"
 version = "1.18.1"
-source = "git+https://github.com/uuid-rs/uuid.git?rev=refs%2Fpull%2F846%2Fhead#f00d69bba37140e870373068600c0cecb14ffb2c"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f87b8aa10b915a06587d0dec516c282ff295b475d94abf425d62b57710070a2"
 dependencies = [
  "js-sys",
- "miniserde",
+ "serde",
  "wasm-bindgen",
 ]
 

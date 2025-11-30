@@ -44,16 +44,17 @@ impl Encode for ClientInformation {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
-        encoder.encode_str(&self.locale);
-        encoder.encode_i8(self.view_distance);
-        self.chat_mode.encode(encoder);
-        encoder.encode_bool(self.chat_colors);
-        encoder.encode_u8(self.displayed_skin_parts);
-        self.main_hand.encode(encoder);
-        encoder.encode_bool(self.enable_text_filtering);
-        encoder.encode_bool(self.allow_server_listings);
-        self.particle_status.encode(encoder);
+    ) -> Result<()> {
+        encoder.encode_str(&self.locale)?;
+        encoder.encode_i8(self.view_distance)?;
+        self.chat_mode.encode(encoder)?;
+        encoder.encode_bool(self.chat_colors)?;
+        encoder.encode_u8(self.displayed_skin_parts)?;
+        self.main_hand.encode(encoder)?;
+        encoder.encode_bool(self.enable_text_filtering)?;
+        encoder.encode_bool(self.allow_server_listings)?;
+        self.particle_status.encode(encoder)?;
+        Ok(())
     }
 }
 
@@ -80,12 +81,13 @@ impl Encode for ChatMode {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Self::Enabled => 0,
             Self::CommandsOnly => 1,
             Self::Hidden => 2,
-        });
+        })?;
+        Ok(())
     }
 }
 
@@ -110,11 +112,12 @@ impl Encode for MainHand {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Self::Left => 0,
             Self::Right => 1,
-        });
+        })?;
+        Ok(())
     }
 }
 
@@ -141,11 +144,12 @@ impl Encode for ParticleStatus {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) {
+    ) -> Result<()> {
         encoder.encode_varint(match self {
             Self::All => 0,
             Self::Decreased => 1,
             Self::Minimal => 2,
-        });
+        })?;
+        Ok(())
     }
 }
