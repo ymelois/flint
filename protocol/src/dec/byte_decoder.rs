@@ -1,3 +1,5 @@
+use std::array::from_fn;
+
 use super::Decoder;
 use crate::error::{
     Error,
@@ -74,27 +76,22 @@ impl Decoder for ByteDecoder<'_> {
 
     fn decode_i16(&mut self) -> Result<i16> {
         let bytes = self.take(2)?;
-        Ok(i16::from_be_bytes([bytes[0], bytes[1]]))
+        Ok(i16::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_i32(&mut self) -> Result<i32> {
         let bytes = self.take(4)?;
-        Ok(i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+        Ok(i32::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_i64(&mut self) -> Result<i64> {
         let bytes = self.take(8)?;
-        Ok(i64::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-        ]))
+        Ok(i64::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_i128(&mut self) -> Result<i128> {
         let bytes = self.take(16)?;
-        Ok(i128::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
-        ]))
+        Ok(i128::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_u8(&mut self) -> Result<u8> {
@@ -104,39 +101,32 @@ impl Decoder for ByteDecoder<'_> {
 
     fn decode_u16(&mut self) -> Result<u16> {
         let bytes = self.take(2)?;
-        Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
+        Ok(u16::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_u32(&mut self) -> Result<u32> {
         let bytes = self.take(4)?;
-        Ok(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+        Ok(u32::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_u64(&mut self) -> Result<u64> {
         let bytes = self.take(8)?;
-        Ok(u64::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-        ]))
+        Ok(u64::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_u128(&mut self) -> Result<u128> {
         let bytes = self.take(16)?;
-        Ok(u128::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
-        ]))
+        Ok(u128::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_f32(&mut self) -> Result<f32> {
         let bytes = self.take(4)?;
-        Ok(f32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+        Ok(f32::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_f64(&mut self) -> Result<f64> {
         let bytes = self.take(8)?;
-        Ok(f64::from_be_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
-        ]))
+        Ok(f64::from_be_bytes(from_fn(|i| bytes[i])))
     }
 
     fn decode_option_with<T, F>(
