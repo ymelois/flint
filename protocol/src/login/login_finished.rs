@@ -34,7 +34,7 @@ impl Encode for LoginFinished {
     ) {
         self.uuid.encode(encoder);
         encoder.encode_str(&self.username);
-        encoder.encode_array_with(&self.properties, |encoder, property| {
+        encoder.encode_slice_with(&self.properties, |encoder, property| {
             property.encode(encoder);
         });
     }

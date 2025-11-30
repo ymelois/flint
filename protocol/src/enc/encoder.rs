@@ -73,7 +73,7 @@ pub trait Encoder {
         &mut self,
         value: &[u8],
     );
-    fn encode_array_with<T, F>(
+    fn encode_slice_with<T, F>(
         &mut self,
         value: &[T],
         f: F,

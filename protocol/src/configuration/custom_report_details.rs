@@ -26,7 +26,7 @@ impl Encode for CustomReportDetails {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array_with(&self.details, |encoder, detail| {
+        encoder.encode_slice_with(&self.details, |encoder, detail| {
             detail.encode(encoder);
         });
     }

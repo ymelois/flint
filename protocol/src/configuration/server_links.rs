@@ -30,7 +30,7 @@ impl Encode for ServerLinks {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array_with(&self.links, |encoder, link| link.encode(encoder));
+        encoder.encode_slice_with(&self.links, |encoder, link| link.encode(encoder));
     }
 }
 

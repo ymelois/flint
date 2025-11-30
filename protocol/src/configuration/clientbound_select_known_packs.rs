@@ -26,7 +26,7 @@ impl Encode for ClientboundSelectKnownPacks {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array_with(&self.known_packs, |encoder, pack| {
+        encoder.encode_slice_with(&self.known_packs, |encoder, pack| {
             pack.encode(encoder);
         });
     }

@@ -37,7 +37,7 @@ impl Encode for PlayerInfoUpdate {
         encoder: &mut E,
     ) {
         encoder.encode_u8(self.actions);
-        encoder.encode_array_with(&self.players, |encoder, player| {
+        encoder.encode_slice_with(&self.players, |encoder, player| {
             player.encode(encoder);
         });
     }
@@ -156,7 +156,7 @@ impl Encode for AddPlayer {
         encoder: &mut E,
     ) {
         encoder.encode_str(&self.name);
-        encoder.encode_array_with(&self.property, |encoder, property| {
+        encoder.encode_slice_with(&self.property, |encoder, property| {
             property.encode(encoder);
         });
     }

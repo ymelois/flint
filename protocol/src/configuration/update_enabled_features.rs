@@ -26,7 +26,7 @@ impl Encode for UpdateEnabledFeatures {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array_with(&self.feature_flags, |encoder, feature_flag| {
+        encoder.encode_slice_with(&self.feature_flags, |encoder, feature_flag| {
             encoder.encode_str(feature_flag);
         });
     }

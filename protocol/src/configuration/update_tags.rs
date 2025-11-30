@@ -26,7 +26,7 @@ impl Encode for UpdateTags {
         &self,
         encoder: &mut E,
     ) {
-        encoder.encode_array_with(&self.tags, |encoder, tag| {
+        encoder.encode_slice_with(&self.tags, |encoder, tag| {
             tag.encode(encoder);
         });
     }
@@ -53,7 +53,7 @@ impl Encode for Tags {
         encoder: &mut E,
     ) {
         encoder.encode_str(&self.registry);
-        encoder.encode_array_with(&self.tags, |encoder, tag| {
+        encoder.encode_slice_with(&self.tags, |encoder, tag| {
             tag.encode(encoder);
         });
     }
@@ -80,7 +80,7 @@ impl Encode for Tag {
         encoder: &mut E,
     ) {
         encoder.encode_str(&self.name);
-        encoder.encode_array_with(&self.entries, |encoder, value| {
+        encoder.encode_slice_with(&self.entries, |encoder, value| {
             encoder.encode_varint(*value);
         });
     }

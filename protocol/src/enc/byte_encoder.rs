@@ -186,7 +186,7 @@ impl Encoder for ByteEncoder {
         self.buffer.extend_from_slice(value);
     }
 
-    fn encode_array_with<T, F>(
+    fn encode_slice_with<T, F>(
         &mut self,
         value: &[T],
         mut f: F,
