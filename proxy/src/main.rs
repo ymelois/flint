@@ -226,7 +226,7 @@ async fn handle_connection(
                     Ok(Status::Continue) => {}
                     Ok(Status::Break) => break,
                     Err(err) => {
-                        error!("Error handling serverbound packet: {err}");
+                        error!("Error handling clientbound packet: {err}");
                         break;
                     }
                 }
