@@ -166,72 +166,66 @@ async fn handle_connection(
     player_context: &mut PlayerContext,
 ) {
     loop {
-        select! {
-            result = conn_context.client.read_packet() => {
-                let packet = match result {
-                    Ok((packet, _)) => packet,
-                    Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
-                        debug!("Client stream closed");
-                        break;
-                    }
-                    Err(err) => {
-                        error!("Unexpected error: {err:?}");
-                        break;
-                    }
-                };
-                trace!("Serverbound: {packet:?}");
+        let Ok((direction, packet)) = read_packet(conn_context).await else {
+            break;
+        };
 
-                match handle_packet(
-                    proxy_context,
-                    conn_context,
-                    player_context,
-                    Direction::Serverbound,
-                    &packet,
-                )
-                .await
-                {
-                    Ok(Status::Pass) => {}
-                    Ok(Status::Continue) => {}
-                    Ok(Status::Break) => break,
-                    Err(err) => {
-                        error!("Error handling serverbound packet: {err}");
-                        break;
-                    }
-                }
-            },
-            result = conn_context.server.read_packet() => {
-                let packet = match result {
-                    Ok((packet, _)) => packet,
-                    Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
-                        debug!("Server stream closed");
-                        break;
-                    }
-                    Err(err) => {
-                        error!("Unexpected error: {err:?}");
-                        break;
-                    }
-                };
-                trace!("Clientbound: {packet:?}");
-
-                match handle_packet(
-                    proxy_context,
-                    conn_context,
-                    player_context,
-                    Direction::Clientbound,
-                    &packet,
-                )
-                .await
-                {
-                    Ok(Status::Pass) => {}
-                    Ok(Status::Continue) => {}
-                    Ok(Status::Break) => break,
-                    Err(err) => {
-                        error!("Error handling clientbound packet: {err}");
-                        break;
-                    }
-                }
-            },
+        match handle_packet(
+            proxy_context,
+            conn_context,
+            player_context,
+            direction,
+            &packet,
+        )
+        .await
+        {
+            Ok(Status::Pass) => {}
+            Ok(Status::Continue) => {}
+            Ok(Status::Break) => break,
+            Err(err) => {
+                error!("Error handling {direction:?} packet: {err}");
+                break;
+            }
         }
+    }
+}
+
+async fn read_packet(
+    conn_context: &mut ConnectionContext
+) -> Result<(Direction, Packet<'static>), io::Error> {
+    select! {
+        result = conn_context.client.read_packet() => {
+            match result {
+                Ok((packet, _)) => {
+                    trace!("Clientbound: {packet:?}");
+                    Ok((Direction::Serverbound, packet))
+                }
+                Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+                    debug!("Server stream closed");
+                    Err(err)
+                }
+                Err(err) => {
+                    error!("Unexpected error: {err:?}");
+                    Err(err)
+                }
+            }
+        },
+        result = conn_context.server.read_packet() => {
+            match result {
+                Ok((packet, _)) => {
+                    trace!("Serverbound: {packet:?}");
+                    Ok((Direction::Clientbound, packet))
+                }
+                Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+                    debug!("Client stream closed");
+                    Err(err)
+                }
+                Err(err) => {
+                    error!("Unexpected error: {err:?}");
+                    Err(err)
+                }
+            }
+        },
     }
 }
 
