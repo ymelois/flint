@@ -78,23 +78,28 @@ async fn run() {
 
     let proxy_host = "0.0.0.0";
     let proxy_port = args.proxy_port;
-    let proxy_addr = format!("{proxy_host}:{proxy_port}");
 
     let server_host = args.server_host;
     let server_port = args.server_port;
-    let server_addr = format!("{server_host}:{server_port}");
 
     let rsa = KeyExchange::generate().expect("Failed to generate RSA keypair");
     let verify_token = generate_verify_token();
 
     let proxy_context = ProxyContext {
+        proxy_host,
+        proxy_port,
         server_host,
         server_port,
-        server_addr,
         rsa,
         verify_token,
     };
     let proxy_context = Arc::new(proxy_context);
+
+    run_listener(proxy_context).await;
+}
+
+async fn run_listener(proxy_context: Arc<ProxyContext>) {
+    let proxy_addr = (proxy_context.proxy_host, proxy_context.proxy_port);
 
     let listener = TcpListener::bind(proxy_addr)
         .await
@@ -112,7 +117,12 @@ async fn run() {
             async move {
                 info!("Accepted client connection");
 
-                let server = match TcpStream::connect(&proxy_context.server_addr).await {
+                let server_addr = (
+                    proxy_context.server_host.as_str(),
+                    proxy_context.server_port,
+                );
+
+                let server = match TcpStream::connect(server_addr).await {
                     Ok(server) => server,
                     Err(err) => {
                         error!("Failed to connect to server: {}", err);
