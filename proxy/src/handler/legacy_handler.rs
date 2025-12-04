@@ -10,8 +10,10 @@ use crate::context::{
     ProxyContext,
 };
 use crate::error::Error;
+use crate::state::ProxyState;
 
 pub async fn legacy_handler(
+    _proxy_state: &ProxyState,
     _proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     _player_context: &mut PlayerContext,

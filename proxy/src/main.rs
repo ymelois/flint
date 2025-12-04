@@ -2,8 +2,10 @@ mod cli;
 mod context;
 mod error;
 mod handler;
+mod state;
 mod util;
 
+use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
@@ -14,6 +16,7 @@ use tokio::net::{
     TcpListener,
     TcpStream,
 };
+use tokio::sync::mpsc;
 use tokio::{
     select,
     signal,
@@ -32,11 +35,17 @@ use crate::cli::Cli;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    Player,
     PlayerContext,
+    PlayerUuid,
     ProxyContext,
 };
 use crate::error::Result;
 use crate::handler::Status;
+use crate::state::{
+    Command,
+    ProxyState,
+};
 use crate::util::generate_verify_token;
 use crate::util::packet_ext::{
     PacketDuplex,
@@ -93,12 +102,49 @@ async fn run() {
         rsa,
         verify_token,
     };
-    let proxy_context = Arc::new(proxy_context);
 
-    run_listener(proxy_context).await;
+    let (commands_tx, commands_rx) = mpsc::unbounded_channel::<Command>();
+
+    let proxy_state = ProxyState {
+        commands_tx,
+    };
+
+    select! {
+        () = run_commands(commands_rx) => {}
+        () = run_listener(proxy_state, proxy_context) => {}
+    }
 }
 
-async fn run_listener(proxy_context: Arc<ProxyContext>) {
+async fn run_commands(mut commands_rx: mpsc::UnboundedReceiver<Command>) {
+    let mut players = HashMap::<PlayerUuid, Arc<Player>>::new();
+
+    while let Some(command) = commands_rx.recv().await {
+        match command {
+            Command::AddPlayer(player) => {
+                trace!("Adding player: {player:?}");
+                players.insert(player.uuid, player);
+            }
+            Command::RemovePlayer(player_uuid) => {
+                if let Some(player) = players.remove(&player_uuid) {
+                    trace!("Removed player: {player:?}");
+                }
+            }
+            Command::GetPlayers(tx) => {
+                if tx.send(players.clone()).is_err() {
+                    error!("Failed to send players");
+                }
+            }
+        }
+    }
+}
+
+async fn run_listener(
+    proxy_state: ProxyState,
+    proxy_context: ProxyContext,
+) {
+    let proxy_state = Arc::new(proxy_state);
+    let proxy_context = Arc::new(proxy_context);
+
     let proxy_addr = (proxy_context.proxy_host, proxy_context.proxy_port);
 
     let listener = TcpListener::bind(proxy_addr)
@@ -106,6 +152,7 @@ async fn run_listener(proxy_context: Arc<ProxyContext>) {
         .expect("Failed to bind to proxy address");
 
     while let Ok((client, client_addr)) = listener.accept().await {
+        let proxy_state = Arc::clone(&proxy_state);
         let proxy_context = Arc::clone(&proxy_context);
 
         tokio::spawn(async move {
@@ -153,14 +200,22 @@ async fn run_listener(proxy_context: Arc<ProxyContext>) {
                 };
 
                 let mut player_context = PlayerContext {
-                    name: None,
-                    online_uuid: None,
-                    offline_uuid: None,
-                    properties: None,
+                    player: None,
                 };
 
-                handle_connection(&proxy_context, &mut connection_context, &mut player_context)
-                    .await;
+                handle_connection(
+                    &proxy_state,
+                    &proxy_context,
+                    &mut connection_context,
+                    &mut player_context,
+                )
+                .await;
+
+                if let Some(player) = player_context.player
+                    && let Err(err) = proxy_state.remove_player(player.uuid)
+                {
+                    error!("Failed to remove player: {err}");
+                }
 
                 info!("Closed connection for client");
             }
@@ -171,6 +226,7 @@ async fn run_listener(proxy_context: Arc<ProxyContext>) {
 }
 
 async fn handle_connection(
+    proxy_state: &ProxyState,
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
@@ -181,6 +237,7 @@ async fn handle_connection(
         };
 
         match handle_packet(
+            proxy_state,
             proxy_context,
             conn_context,
             player_context,
@@ -241,6 +298,7 @@ async fn read_packet(
 
 macro_rules! handlers {
     (
+        $proxy_state:expr,
         $proxy_context:expr,
         $conn_context:expr,
         $player_context:expr,
@@ -248,7 +306,9 @@ macro_rules! handlers {
         $packet:expr,[$($handler:expr),+ $(,)?]
     ) => {
         $(
-            match $handler($proxy_context,
+            match $handler(
+                $proxy_state,
+                $proxy_context,
                 $conn_context,
                 $player_context,
                 $direction,
@@ -264,6 +324,7 @@ macro_rules! handlers {
 }
 
 async fn handle_packet(
+    proxy_state: &ProxyState,
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
@@ -271,6 +332,7 @@ async fn handle_packet(
     packet: &Packet<'static>,
 ) -> Result<Status> {
     handlers!(
+        proxy_state,
         proxy_context,
         conn_context,
         player_context,

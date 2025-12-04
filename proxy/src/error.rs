@@ -9,6 +9,8 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("Http error: {0}")]
     Http(#[from] reqwest::Error),
+    #[error("Channel closed")]
+    ChannelClosed,
     #[error("Protocol error: {0}")]
     Protocol(#[from] ProtocolError),
     #[error("Invalid packet with id {id}")]

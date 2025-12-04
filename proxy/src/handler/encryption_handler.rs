@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use packet_io::{
     Packet,
     PacketId as _,
@@ -21,10 +23,13 @@ use crate::Direction;
 use crate::context::{
     ConnectionContext,
     ConnectionStage,
+    Player,
     PlayerContext,
+    PlayerUuid,
     ProxyContext,
 };
 use crate::error::Error;
+use crate::state::ProxyState;
 use crate::util::packet_ext::{
     FromPacket as _,
     PacketDuplexExt as _,
@@ -37,6 +42,7 @@ use crate::util::{
 };
 
 pub async fn encryption_handler(
+    proxy_state: &ProxyState,
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
@@ -48,6 +54,7 @@ pub async fn encryption_handler(
         ConnectionStage::Status => Ok(Status::Pass),
         ConnectionStage::Login => {
             handle_login(
+                proxy_state,
                 proxy_context,
                 conn_context,
                 player_context,
@@ -59,6 +66,7 @@ pub async fn encryption_handler(
         ConnectionStage::Configuration => Ok(Status::Pass),
         ConnectionStage::Play => {
             handle_play(
+                proxy_state,
                 proxy_context,
                 conn_context,
                 player_context,
@@ -71,6 +79,7 @@ pub async fn encryption_handler(
 }
 
 async fn handle_login(
+    proxy_state: &ProxyState,
     proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
     player_context: &mut PlayerContext,
@@ -105,10 +114,12 @@ async fn handle_login(
             let mut login_finished = LoginFinished::from_packet(packet)?;
             debug!("Received: {login_finished:?}");
 
-            login_finished.uuid = player_context.online_uuid()?;
+            let player = player_context.player()?;
+
+            login_finished.uuid = *player.uuid.single();
             login_finished
                 .properties
-                .extend_from_slice(player_context.properties()?);
+                .extend_from_slice(&player.properties);
             debug!("Sending: {login_finished:?}");
 
             conn_context
@@ -162,10 +173,19 @@ async fn handle_login(
 
             let offline_uuid = calc_offline_uuid(&serverbound_hello.name);
 
-            player_context.name = Some(payload.name);
-            player_context.online_uuid = Some(payload.id);
-            player_context.offline_uuid = Some(offline_uuid);
-            player_context.properties = Some(payload.properties);
+            let player = Player {
+                name: payload.name,
+                uuid: PlayerUuid::Online {
+                    online_uuid: payload.id,
+                    offline_uuid,
+                },
+                properties: payload.properties,
+            };
+            let player = Arc::new(player);
+
+            proxy_state.add_player(Arc::clone(&player))?;
+
+            player_context.player = Some(Arc::clone(&player));
 
             serverbound_hello.uuid = offline_uuid;
             debug!("Sending: {serverbound_hello:?}");
@@ -191,9 +211,10 @@ async fn handle_login(
 }
 
 async fn handle_play(
+    proxy_state: &ProxyState,
     _proxy_context: &ProxyContext,
     conn_context: &mut ConnectionContext,
-    player_context: &mut PlayerContext,
+    _player_context: &mut PlayerContext,
     direction: Direction,
     packet: &Packet<'static>,
 ) -> Result<Status, Error> {
@@ -202,17 +223,19 @@ async fn handle_play(
             let mut player_info_update = PlayerInfoUpdate::from_packet(packet)?;
             debug!("Received {player_info_update:?}");
 
-            let player_offline_uuid = player_context.offline_uuid()?;
-            let player_online_uuid = player_context.online_uuid()?;
-            let player_properties = player_context.properties()?;
+            let players = proxy_state.get_players().await?;
 
-            // Restore player properties
-            for player in &mut player_info_update.players {
-                if player.uuid == player_offline_uuid {
-                    player.uuid = player_online_uuid;
+            // Restore players properties
+            for player_info in &mut player_info_update.players {
+                let player_offline_uuid = PlayerUuid::Offline {
+                    offline_uuid: player_info.uuid,
+                };
 
-                    if let Some(add_player) = &mut player.actions.add_player {
-                        add_player.property.extend_from_slice(player_properties);
+                if let Some(player) = players.get(&player_offline_uuid) {
+                    player_info.uuid = *player.uuid.single();
+
+                    if let Some(add_player) = &mut player_info.actions.add_player {
+                        add_player.property.extend_from_slice(&player.properties);
                     }
                 }
             }
