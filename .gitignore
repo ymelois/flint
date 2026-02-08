@@ -1,3 +1,6 @@
+result
+server/
+
 # IDE
 .idea/
 .vscode/
@@ -10,5 +13,3 @@
 
 # Rust
 target/
-
-server/

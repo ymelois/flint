@@ -39,6 +39,38 @@
         );
     in
     {
+      packages = forAllSystems supportedSystems (
+        pkgs:
+        let
+          vineflower = builtins.fetchurl {
+            url = "https://github.com/Vineflower/vineflower/releases/download/1.11.2/vineflower-1.11.2.jar";
+            sha256 = "sha256:1gznakfymhlf589wsgm289w3s0wfr3gysjrc81h4kcvqgxg43qp1";
+          };
+
+          jar = builtins.fetchurl {
+            # 26.1-snapshot-6
+            url = "https://piston-data.mojang.com/v1/objects/c9028621e9dccd9b162d33b5188db8518299b792/client.jar";
+            sha256 = "sha256:17fhxjmyy6b48sfwhv16csk0jw66sqci4i996rnp38r2zsnf38kc";
+          };
+
+          decompiled = pkgs.stdenv.mkDerivation {
+            name = "minecraft-client-decompiled";
+            src = jar;
+            dontUnpack = true;
+            nativeBuildInputs = [ pkgs.jdk ];
+            buildPhase = ''
+              java -jar ${vineflower} $src out
+            '';
+            installPhase = ''
+              cp -r out $out
+            '';
+          };
+        in
+        {
+          default = decompiled;
+        }
+      );
+
       devShells = forAllSystems supportedSystems (pkgs: {
         default = pkgs.mkShell {
           buildInputs = [
