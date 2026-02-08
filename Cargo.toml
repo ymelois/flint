@@ -18,21 +18,22 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+crypto-stream = { path = "crypto-stream" }
+frame-io = { path = "frame-io" }
+io-ext = { path = "io-ext" }
+key-exchange = { path = "key-exchange" }
+packet-io = { path = "packet-io" }
+protocol = { path = "protocol" }
+
 aes = "0.8.4"
 anyhow = "1.0.99"
 async-compression = "0.4.33"
 cfb8 = "0.8.1"
 cipher = "0.4.4"
 clap = "4.5.46"
-crypto-stream = { path = "crypto-stream" }
 fastrand = "2.1.1"
-frame-io = { path = "frame-io" }
-io-ext = { path = "io-ext" }
-key-exchange = { path = "key-exchange" }
 md5 = "0.8.0"
-packet-io = { path = "packet-io" }
 parking_lot = "0.12.4"
-protocol = { path = "protocol" }
 rand = "0.8.5"
 reqwest = { version = "0.12.23", default-features = false, features = [
   "charset",
