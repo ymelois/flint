@@ -40,7 +40,7 @@ use crate::context::{
     PlayerUuid,
     ProxyContext,
 };
-use crate::error::Result;
+use crate::error::Error;
 use crate::handler::Status;
 use crate::state::{
     Command,
@@ -64,9 +64,7 @@ async fn main() {
 
     select! {
         () = run() => {}
-        _ = signal::ctrl_c() => {
-            info!("Received SIGINT, shutting down");
-        }
+        _ = signal::ctrl_c() => info!("Received SIGINT, shutting down"),
     }
 }
 
@@ -330,7 +328,7 @@ async fn handle_packet(
     player_context: &mut PlayerContext,
     direction: Direction,
     packet: &Packet<'static>,
-) -> Result<Status> {
+) -> Result<Status, Error> {
     handlers!(
         proxy_state,
         proxy_context,

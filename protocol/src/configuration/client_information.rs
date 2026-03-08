@@ -6,10 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ClientInformation {
@@ -25,7 +22,7 @@ pub struct ClientInformation {
 }
 
 impl Decode for ClientInformation {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             locale: decoder.decode_string()?,
             view_distance: decoder.decode_i8()?,
@@ -44,7 +41,7 @@ impl Encode for ClientInformation {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.locale)?;
         encoder.encode_i8(self.view_distance)?;
         self.chat_mode.encode(encoder)?;
@@ -66,7 +63,7 @@ pub enum ChatMode {
 }
 
 impl Decode for ChatMode {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let value = decoder.decode_varint()?;
         match value {
             0 => Ok(Self::Enabled),
@@ -81,7 +78,7 @@ impl Encode for ChatMode {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Self::Enabled => 0,
             Self::CommandsOnly => 1,
@@ -98,7 +95,7 @@ pub enum MainHand {
 }
 
 impl Decode for MainHand {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let value = decoder.decode_varint()?;
         match value {
             0 => Ok(Self::Left),
@@ -112,7 +109,7 @@ impl Encode for MainHand {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Self::Left => 0,
             Self::Right => 1,
@@ -129,7 +126,7 @@ pub enum ParticleStatus {
 }
 
 impl Decode for ParticleStatus {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let value = decoder.decode_varint()?;
         match value {
             0 => Ok(Self::All),
@@ -144,7 +141,7 @@ impl Encode for ParticleStatus {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Self::All => 0,
             Self::Decreased => 1,

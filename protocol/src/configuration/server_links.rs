@@ -6,10 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 use crate::types::TextComponent;
 
 #[derive(Debug)]
@@ -18,7 +15,7 @@ pub struct ServerLinks {
 }
 
 impl Decode for ServerLinks {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             links: decoder.decode_vec_with(Link::decode)?,
         })
@@ -29,7 +26,7 @@ impl Encode for ServerLinks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_slice_with(&self.links, |encoder, link| link.encode(encoder))?;
         Ok(())
     }
@@ -42,7 +39,7 @@ pub struct Link {
 }
 
 impl Decode for Link {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             label: Label::decode(decoder)?,
             url: decoder.decode_string()?,
@@ -54,7 +51,7 @@ impl Encode for Link {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.label.encode(encoder)?;
         encoder.encode_str(&self.url)?;
         Ok(())
@@ -68,7 +65,7 @@ pub enum Label {
 }
 
 impl Decode for Label {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let is_enum = decoder.decode_bool()?;
         if is_enum {
             Ok(Label::Enum(LabelEnum::decode(decoder)?))
@@ -82,7 +79,7 @@ impl Encode for Label {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         match self {
             Label::Enum(enum_label) => {
                 encoder.encode_bool(true)?;
@@ -112,7 +109,7 @@ pub enum LabelEnum {
 }
 
 impl Decode for LabelEnum {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let value = decoder.decode_varint()?;
         match value {
             0 => Ok(Self::BugReport),
@@ -134,7 +131,7 @@ impl Encode for LabelEnum {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Self::BugReport => 0,
             Self::CommunityGuidelines => 1,

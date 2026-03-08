@@ -12,7 +12,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 use crate::types::TextComponent;
 
 #[derive(Debug)]
@@ -48,7 +48,7 @@ pub struct Player {
 }
 
 impl Decode for StatusResponse {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let raw_response = decoder.decode_string()?;
         let response = serde_json::from_str(&raw_response)?;
 
@@ -62,7 +62,7 @@ impl Encode for StatusResponse {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         let raw_response = serde_json::to_string(&self.response)?;
         encoder.encode_str(&raw_response)?;
         Ok(())

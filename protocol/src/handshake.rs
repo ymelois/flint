@@ -6,10 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct Handshake {
@@ -22,7 +19,7 @@ pub struct Handshake {
 packet_io::impl_packet_id!(Handshake, 0x00);
 
 impl Decode for Handshake {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             protocol_version: decoder.decode_varint()?,
             server_address: decoder.decode_string()?,
@@ -36,7 +33,7 @@ impl Encode for Handshake {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(self.protocol_version)?;
         encoder.encode_str(&self.server_address)?;
         encoder.encode_u16(self.server_port)?;
@@ -53,7 +50,7 @@ pub enum Intent {
 }
 
 impl Decode for Intent {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let raw_intent = decoder.decode_varint()?;
 
         match raw_intent {
@@ -69,7 +66,7 @@ impl Encode for Intent {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Intent::Status => 1,
             Intent::Login => 2,

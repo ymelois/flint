@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ClientboundSelectKnownPacks {
@@ -14,7 +14,7 @@ pub struct ClientboundSelectKnownPacks {
 }
 
 impl Decode for ClientboundSelectKnownPacks {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             known_packs: decoder.decode_vec_with(Pack::decode)?,
         })
@@ -25,7 +25,7 @@ impl Encode for ClientboundSelectKnownPacks {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_slice_with(&self.known_packs, |encoder, pack| pack.encode(encoder))?;
         Ok(())
     }
@@ -39,7 +39,7 @@ pub struct Pack {
 }
 
 impl Decode for Pack {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             namespace: decoder.decode_string()?,
             id: decoder.decode_string()?,
@@ -52,7 +52,7 @@ impl Encode for Pack {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.namespace)?;
         encoder.encode_str(&self.id)?;
         encoder.encode_str(&self.version)?;

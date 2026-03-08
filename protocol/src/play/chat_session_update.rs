@@ -8,7 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ChatSessionUpdate {
@@ -17,7 +17,7 @@ pub struct ChatSessionUpdate {
 }
 
 impl Decode for ChatSessionUpdate {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             session_id: Uuid::decode(decoder)?,
             public_key: PublicKey::decode(decoder)?,
@@ -29,7 +29,7 @@ impl Encode for ChatSessionUpdate {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.session_id.encode(encoder)?;
         self.public_key.encode(encoder)?;
         Ok(())
@@ -44,7 +44,7 @@ pub struct PublicKey {
 }
 
 impl Decode for PublicKey {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             expires_at: decoder.decode_i64()?,
             public_key: decoder.decode_bytes()?,
@@ -57,7 +57,7 @@ impl Encode for PublicKey {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_i64(self.expires_at)?;
         encoder.encode_bytes(&self.public_key)?;
         encoder.encode_bytes(&self.key_signature)?;

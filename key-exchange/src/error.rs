@@ -1,7 +1,5 @@
 use thiserror::Error;
 
-pub type Result<T, E = Error> = core::result::Result<T, E>;
-
 #[derive(Debug, Error)]
 pub enum Error {
     #[error("rsa error: {0}")]

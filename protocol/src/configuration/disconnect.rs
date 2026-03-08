@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 use crate::types::TextComponent;
 
 #[derive(Debug)]
@@ -15,7 +15,7 @@ pub struct Disconnect {
 }
 
 impl Decode for Disconnect {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             reason: TextComponent::decode(decoder)?,
         })
@@ -26,7 +26,7 @@ impl Encode for Disconnect {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.reason.encode(encoder)?;
         Ok(())
     }

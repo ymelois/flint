@@ -1,5 +1,3 @@
-pub type Result<T, E = Error> = core::result::Result<T, E>;
-
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("{0}")]

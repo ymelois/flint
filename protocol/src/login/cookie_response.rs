@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct CookieResponse {
@@ -15,7 +15,7 @@ pub struct CookieResponse {
 }
 
 impl Decode for CookieResponse {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let key = decoder.decode_string()?;
         let has_payload = decoder.decode_bool()?;
         let payload = if has_payload {
@@ -35,7 +35,7 @@ impl Encode for CookieResponse {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.key)?;
 
         if let Some(payload) = &self.payload {

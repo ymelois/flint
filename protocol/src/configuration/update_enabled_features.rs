@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct UpdateEnabledFeatures {
@@ -14,7 +14,7 @@ pub struct UpdateEnabledFeatures {
 }
 
 impl Decode for UpdateEnabledFeatures {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             feature_flags: decoder.decode_vec_with(D::decode_string)?,
         })
@@ -25,7 +25,7 @@ impl Encode for UpdateEnabledFeatures {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_slice_with(&self.feature_flags, |encoder, feature_flag| {
             encoder.encode_str(feature_flag)
         })?;

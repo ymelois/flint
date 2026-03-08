@@ -7,10 +7,7 @@ use std::sync::Arc;
 use protocol::login::login_finished::Property;
 use uuid::Uuid;
 
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct PlayerContext {
@@ -36,7 +33,7 @@ pub enum PlayerUuid {
 }
 
 impl PlayerContext {
-    pub fn player(&self) -> Result<&Player> {
+    pub fn player(&self) -> Result<&Player, Error> {
         self.player
             .as_ref()
             .map(Arc::as_ref)

@@ -8,7 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ServerboundHello {
@@ -17,7 +17,7 @@ pub struct ServerboundHello {
 }
 
 impl Decode for ServerboundHello {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             name: decoder.decode_string()?,
             uuid: Uuid::decode(decoder)?,
@@ -29,7 +29,7 @@ impl Encode for ServerboundHello {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.name)?;
         self.uuid.encode(encoder)?;
         Ok(())

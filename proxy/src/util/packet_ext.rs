@@ -20,16 +20,13 @@ use tokio::net::tcp::{
     OwnedWriteHalf,
 };
 
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 pub type PacketDuplex =
     packet_io::PacketDuplex<AsyncCryptoReader<OwnedReadHalf>, AsyncCryptoWriter<OwnedWriteHalf>>;
 
 pub trait PacketDuplexExt: Sized {
-    fn try_from_stream(stream: TcpStream) -> Result<Self>;
+    fn try_from_stream(stream: TcpStream) -> Result<Self, Error>;
     fn enable_encryption(
         &mut self,
         shared_secret: &[u8; 16],
@@ -37,7 +34,7 @@ pub trait PacketDuplexExt: Sized {
 }
 
 impl PacketDuplexExt for PacketDuplex {
-    fn try_from_stream(stream: TcpStream) -> Result<Self> {
+    fn try_from_stream(stream: TcpStream) -> Result<Self, Error> {
         stream.set_nodelay(true)?;
 
         let (read, write) = stream.into_split();
@@ -60,7 +57,7 @@ impl PacketDuplexExt for PacketDuplex {
 }
 
 pub trait ToPacket: PacketId + Encode + Sized {
-    fn to_packet(&self) -> Result<Packet<'_>> {
+    fn to_packet(&self) -> Result<Packet<'_>, Error> {
         let packet_data = to_bytes(self)?;
         Ok(Packet::new_owned(Self::ID, packet_data))
     }
@@ -69,7 +66,7 @@ pub trait ToPacket: PacketId + Encode + Sized {
 impl<T> ToPacket for T where T: PacketId + Encode + Sized {}
 
 pub trait FromPacket: PacketId + Decode {
-    fn from_packet(packet: &Packet<'_>) -> Result<Self> {
+    fn from_packet(packet: &Packet<'_>) -> Result<Self, Error> {
         let packet_id = packet.id();
         if packet_id == Self::ID {
             Ok(from_bytes(packet.data())?)

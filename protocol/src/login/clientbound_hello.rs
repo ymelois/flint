@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ClientboundHello {
@@ -17,7 +17,7 @@ pub struct ClientboundHello {
 }
 
 impl Decode for ClientboundHello {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             server_id: decoder.decode_string()?,
             public_key: decoder.decode_bytes()?,
@@ -31,7 +31,7 @@ impl Encode for ClientboundHello {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.server_id)?;
         encoder.encode_bytes(&self.public_key)?;
         encoder.encode_bytes(&self.verify_token)?;

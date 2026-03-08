@@ -10,10 +10,7 @@ use crate::context::{
     Player,
     PlayerUuid,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ProxyState {
@@ -36,7 +33,7 @@ impl ProxyState {
     fn send_command(
         &self,
         command: Command,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.commands_tx
             .send(command)
             .map_err(|_| Error::ChannelClosed)
@@ -50,7 +47,7 @@ impl ProxyState {
     pub fn add_player(
         &self,
         player: Arc<Player>,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.send_command(Command::AddPlayer(player))
     }
 
@@ -62,7 +59,7 @@ impl ProxyState {
     pub fn remove_player(
         &self,
         uuid: PlayerUuid,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.send_command(Command::RemovePlayer(uuid))
     }
 
@@ -71,7 +68,7 @@ impl ProxyState {
     /// # Errors
     ///
     /// Returns an error if the channel is closed.
-    pub async fn get_players(&self) -> Result<HashMap<PlayerUuid, Arc<Player>>> {
+    pub async fn get_players(&self) -> Result<HashMap<PlayerUuid, Arc<Player>>, Error> {
         let (tx, rx) = oneshot::channel();
         self.send_command(Command::GetPlayers(tx))?;
         rx.await.map_err(|_| Error::ChannelClosed)

@@ -8,10 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct ResourcePack {
@@ -20,7 +17,7 @@ pub struct ResourcePack {
 }
 
 impl Decode for ResourcePack {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             uuid: Uuid::decode(decoder)?,
             result: OpResult::decode(decoder)?,
@@ -32,7 +29,7 @@ impl Encode for ResourcePack {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.uuid.encode(encoder)?;
         self.result.encode(encoder)?;
         Ok(())
@@ -52,7 +49,7 @@ pub enum OpResult {
 }
 
 impl Decode for OpResult {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let value = decoder.decode_varint()?;
         match value {
             0 => Ok(Self::SuccessfullyDownloaded),
@@ -72,7 +69,7 @@ impl Encode for OpResult {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(match self {
             Self::SuccessfullyDownloaded => 0,
             Self::Declined => 1,

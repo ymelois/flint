@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct CustomQueryAnswer {
@@ -15,7 +15,7 @@ pub struct CustomQueryAnswer {
 }
 
 impl Decode for CustomQueryAnswer {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let message_id = decoder.decode_varint()?;
         let has_data = decoder.decode_bool()?;
         let data = if has_data {
@@ -35,7 +35,7 @@ impl Encode for CustomQueryAnswer {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(self.message_id)?;
 
         if let Some(data) = &self.data {

@@ -8,7 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 use crate::types::TextComponent;
 
 #[derive(Debug)]
@@ -21,7 +21,7 @@ pub struct ResourcePackPush {
 }
 
 impl Decode for ResourcePackPush {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             uuid: Uuid::decode(decoder)?,
             url: decoder.decode_string()?,
@@ -36,7 +36,7 @@ impl Encode for ResourcePackPush {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.uuid.encode(encoder)?;
         encoder.encode_str(&self.url)?;
         encoder.encode_str(&self.hash)?;

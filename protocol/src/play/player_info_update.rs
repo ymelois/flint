@@ -8,7 +8,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 use crate::login::login_finished::Property;
 use crate::types::TextComponent;
 
@@ -20,7 +20,7 @@ pub struct PlayerInfoUpdate {
 }
 
 impl Decode for PlayerInfoUpdate {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let actions = decoder.decode_u8()?;
         let players = decoder.decode_vec_with(|decoder| Player::decode(decoder, actions))?;
 
@@ -35,7 +35,7 @@ impl Encode for PlayerInfoUpdate {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_u8(self.actions)?;
         encoder.encode_slice_with(&self.players, |encoder, player| player.encode(encoder))?;
         Ok(())
@@ -52,7 +52,7 @@ impl Player {
     fn decode<D: Decoder>(
         decoder: &mut D,
         action_bit_set: u8,
-    ) -> Result<Self> {
+    ) -> Result<Self, Error> {
         Ok(Self {
             uuid: Uuid::decode(decoder)?,
             actions: PlayerActions::decode(decoder, action_bit_set)?,
@@ -64,7 +64,7 @@ impl Encode for Player {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.uuid.encode(encoder)?;
         self.actions.encode(encoder)?;
         Ok(())
@@ -87,7 +87,7 @@ impl PlayerActions {
     fn decode<D: Decoder>(
         decoder: &mut D,
         action_bit_set: u8,
-    ) -> Result<Self> {
+    ) -> Result<Self, Error> {
         macro_rules! decode_if {
             ($mask:expr, $result:expr) => {
                 if action_bit_set & $mask != 0 {
@@ -115,7 +115,7 @@ impl Encode for PlayerActions {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         macro_rules! encode_if {
             ($option:expr) => {
                 if let Some(value) = $option {
@@ -144,7 +144,7 @@ pub struct AddPlayer {
 }
 
 impl Decode for AddPlayer {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             name: decoder.decode_string()?,
             property: decoder.decode_vec_with(Property::decode)?,
@@ -156,7 +156,7 @@ impl Encode for AddPlayer {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.name)?;
         encoder.encode_slice_with(&self.property, |encoder, property| property.encode(encoder))?;
         Ok(())
@@ -169,7 +169,7 @@ pub struct InitializeChat {
 }
 
 impl Decode for InitializeChat {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             data: decoder.decode_prefixed_option_with(Data::decode)?,
         })
@@ -180,7 +180,7 @@ impl Encode for InitializeChat {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_prefixed_option_with(&self.data, |encoder, data| data.encode(encoder))?;
         Ok(())
     }
@@ -192,7 +192,7 @@ pub struct UpdateGameMode {
 }
 
 impl Decode for UpdateGameMode {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             game_mode: decoder.decode_varint()?,
         })
@@ -203,7 +203,7 @@ impl Encode for UpdateGameMode {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(self.game_mode)?;
         Ok(())
     }
@@ -215,7 +215,7 @@ pub struct UpdateListed {
 }
 
 impl Decode for UpdateListed {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             listed: decoder.decode_bool()?,
         })
@@ -226,7 +226,7 @@ impl Encode for UpdateListed {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_bool(self.listed)?;
         Ok(())
     }
@@ -238,7 +238,7 @@ pub struct UpdateLatency {
 }
 
 impl Decode for UpdateLatency {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             ping: decoder.decode_varint()?,
         })
@@ -249,7 +249,7 @@ impl Encode for UpdateLatency {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(self.ping)?;
         Ok(())
     }
@@ -261,7 +261,7 @@ pub struct UpdateDisplayName {
 }
 
 impl Decode for UpdateDisplayName {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             display_name: decoder.decode_prefixed_option_with(TextComponent::decode)?,
         })
@@ -272,7 +272,7 @@ impl Encode for UpdateDisplayName {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_prefixed_option_with(&self.display_name, |encoder, display_name| {
             display_name.encode(encoder)
         })?;
@@ -286,7 +286,7 @@ pub struct UpdateListPriority {
 }
 
 impl Decode for UpdateListPriority {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             priority: decoder.decode_varint()?,
         })
@@ -297,7 +297,7 @@ impl Encode for UpdateListPriority {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_varint(self.priority)?;
         Ok(())
     }
@@ -309,7 +309,7 @@ pub struct UpdateHat {
 }
 
 impl Decode for UpdateHat {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             visible: decoder.decode_bool()?,
         })
@@ -320,7 +320,7 @@ impl Encode for UpdateHat {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_bool(self.visible)?;
         Ok(())
     }
@@ -335,7 +335,7 @@ pub struct Data {
 }
 
 impl Decode for Data {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             chat_session_id: Uuid::decode(decoder)?,
             public_key_expiry_time: decoder.decode_i64()?,
@@ -349,7 +349,7 @@ impl Encode for Data {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         self.chat_session_id.encode(encoder)?;
         encoder.encode_i64(self.public_key_expiry_time)?;
         encoder.encode_bytes(&self.encoded_public_key)?;

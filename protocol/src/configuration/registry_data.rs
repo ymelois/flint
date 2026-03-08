@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct RegistryData {
@@ -15,7 +15,7 @@ pub struct RegistryData {
 }
 
 impl Decode for RegistryData {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             registry_id: decoder.decode_string()?,
             entries: decoder.decode_vec_with(Entry::decode)?,
@@ -27,7 +27,7 @@ impl Encode for RegistryData {
     fn encode<E: Encoder>(
         &self,
         _encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         Ok(())
     }
 }
@@ -39,7 +39,7 @@ pub struct Entry {
 }
 
 impl Decode for Entry {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(Self {
             id: decoder.decode_string()?,
             data: decoder.decode_bytes()?,
@@ -51,7 +51,7 @@ impl Encode for Entry {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_str(&self.id)?;
         encoder.encode_bytes(&self.data)?;
         Ok(())

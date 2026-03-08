@@ -2,10 +2,7 @@ use protocol::login::login_finished::Property;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::error::{
-    Error,
-    Result,
-};
+use crate::error::Error;
 
 #[derive(Debug, Deserialize)]
 pub struct Payload {
@@ -17,7 +14,7 @@ pub struct Payload {
 pub async fn verify_session<U, S>(
     username: U,
     server_id_hash: S,
-) -> Result<Payload>
+) -> Result<Payload, Error>
 where
     U: AsRef<str>,
     S: AsRef<str>,

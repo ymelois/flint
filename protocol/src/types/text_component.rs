@@ -14,7 +14,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug, Serialize)]
 pub struct TextComponent {
@@ -24,7 +24,7 @@ pub struct TextComponent {
 }
 
 impl Decode for TextComponent {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         let raw = decoder.decode_string()?;
         let value = serde_json::from_str(&raw)?;
         Ok(value)
@@ -35,7 +35,7 @@ impl Encode for TextComponent {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         let raw = serde_json::to_string(&self)?;
         encoder.encode_str(&raw)?;
         Ok(())

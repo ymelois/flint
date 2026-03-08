@@ -6,7 +6,7 @@ use crate::enc::{
     Encode,
     Encoder,
 };
-use crate::error::Result;
+use crate::error::Error;
 
 #[derive(Debug)]
 pub struct PingRequest {
@@ -14,7 +14,7 @@ pub struct PingRequest {
 }
 
 impl Decode for PingRequest {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self> {
+    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
         Ok(PingRequest {
             timestamp: decoder.decode_i64()?,
         })
@@ -25,7 +25,7 @@ impl Encode for PingRequest {
     fn encode<E: Encoder>(
         &self,
         encoder: &mut E,
-    ) -> Result<()> {
+    ) -> Result<(), Error> {
         encoder.encode_i64(self.timestamp)?;
         Ok(())
     }

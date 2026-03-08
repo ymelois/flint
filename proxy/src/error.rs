@@ -1,8 +1,6 @@
 use key_exchange::error::Error as KeyExchangeError;
 use protocol::error::Error as ProtocolError;
 
-pub type Result<T, E = Error> = core::result::Result<T, E>;
-
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("IO error: {0}")]
