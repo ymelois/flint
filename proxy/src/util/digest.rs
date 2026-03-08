@@ -11,8 +11,7 @@ pub fn notchian_digest(hash: &[u8]) -> Box<str> {
     }
 
     digest.extend(
-        hash
-            .into_iter()
+        hash.into_iter()
             // split into hex digits
             .flat_map(|x| [x >> 4, x & 0xF])
             // skip leading zeros
