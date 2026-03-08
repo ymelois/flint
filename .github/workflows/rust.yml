@@ -8,6 +8,7 @@ on:
       - "**/Cargo.toml"
       - "**/Cargo.lock"
       - "rustfmt.toml"
+      - "rust-toolchain.toml"
       - ".github/workflows/rust.yml"
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "**/Cargo.toml"
       - "**/Cargo.lock"
       - "rustfmt.toml"
+      - "rust-toolchain.toml"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
 
@@ -28,23 +30,16 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Install stable toolchain
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          override: true
+      - name: Install Rust toolchain
+        run: rustup show
 
       - name: Install nightly toolchain (for rustfmt)
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: nightly
-          override: false
-          components: rustfmt
+        run: rustup toolchain install nightly --component rustfmt --no-self-update
 
       - name: Cache Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
