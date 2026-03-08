@@ -5,7 +5,10 @@
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixpkgs-unstable";
     fenix = {
       url = "github:nix-community/fenix";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        rust-analyzer-src.follows = "";
+      };
     };
   };
 
@@ -19,10 +22,7 @@
       inherit (nixpkgs) lib;
 
       supportedSystems = [
-        "aarch64-darwin"
         "aarch64-linux"
-        "i686-linux"
-        "x86_64-darwin"
         "x86_64-linux"
       ];
 
@@ -33,7 +33,9 @@
           f (
             import nixpkgs {
               inherit system;
-              overlays = [ fenix.overlays.default ];
+              overlays = [
+                fenix.overlays.default
+              ];
             }
           )
         );
@@ -71,21 +73,27 @@
         }
       );
 
-      devShells = forAllSystems supportedSystems (pkgs: {
-        default = pkgs.mkShell {
-          buildInputs = [
-            pkgs.rust-analyzer
+      devShells = forAllSystems supportedSystems (
+        pkgs:
+        let
+          toolchainFile = pkgs.fenix.fromToolchainFile {
+            file = ./rust-toolchain.toml;
+            sha256 = "sha256-qqF33vNuAdU5vua96VKVIwuc43j4EFeEXbjQ6+l4mO4=";
+          };
 
-            # Rust components
-            pkgs.fenix.stable.rustc
-            pkgs.fenix.stable.cargo
-            pkgs.fenix.stable.rust-std
-            pkgs.fenix.stable.clippy
-            pkgs.fenix.stable.rust-src
-            pkgs.fenix.stable.rust-docs
+          rustToolchain = pkgs.fenix.combine [
+            pkgs.rust-analyzer
             pkgs.fenix.latest.rustfmt
+            toolchainFile
           ];
-        };
-      });
+        in
+        {
+          default = pkgs.mkShell {
+            buildInputs = [
+              rustToolchain
+            ];
+          };
+        }
+      );
     };
 }
