@@ -1,13 +1,13 @@
 [workspace]
 resolver = "3"
 members = [
-  "proxy",
+  "flint",
 ]
 
 [workspace.package]
 authors = ["Youn Mélois <youn@melois.dev>"]
 edition = "2024"
-repository = "https://github.com/sehnryr/minecraft-rs"
+repository = "https://github.com/sehnryr/flint"
 
 [workspace.dependencies]
 clap = "4.5.60"

@@ -1,4 +1,4 @@
-//! Proxy for a minecraft server.
+//! Flint is a proxy for your minecraft server.
 
 mod cli;
 mod error;

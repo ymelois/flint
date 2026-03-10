@@ -3,7 +3,7 @@
 ### Build
 
 ```bash
-cargo build --package proxy --release
+cargo build --package flint --release
 ```
 
 ### Usage

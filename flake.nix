@@ -1,5 +1,5 @@
 {
-  description = "minecraft-rs development environment";
+  description = "flint development environment";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixpkgs-unstable";
