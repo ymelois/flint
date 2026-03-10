@@ -3,30 +3,17 @@ name = "proxy"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true
-description = "A reverse-proxy for Minecraft servers"
+description = "Proxy for your minecraft server"
 repository.workspace = true
-license.workspace = true
-publish.workspace = true
+license = "MIT"
+publish = false
 
 [dependencies]
-async-compression = { workspace = true, features = ["tokio", "zlib"] }
 clap = { workspace = true, features = ["derive", "env"] }
-crypto-stream.workspace = true
-fastrand.workspace = true
-key-exchange.workspace = true
-md5.workspace = true
-packet-io.workspace = true
-parking_lot.workspace = true
-protocol.workspace = true
-reqwest = { workspace = true, features = ["json"] }
-serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
-sha1.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
-uuid = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true

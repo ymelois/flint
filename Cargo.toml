@@ -1,12 +1,6 @@
 [workspace]
 resolver = "3"
 members = [
-  "crypto-stream",
-  "frame-io",
-  "io-ext",
-  "key-exchange",
-  "packet-io",
-  "protocol",
   "proxy",
 ]
 
@@ -14,47 +8,18 @@ members = [
 authors = ["Youn Mélois <youn@melois.dev>"]
 edition = "2024"
 repository = "https://github.com/sehnryr/minecraft-rs"
-license = "MIT"
-publish = false
 
 [workspace.dependencies]
-crypto-stream = { path = "crypto-stream" }
-frame-io = { path = "frame-io" }
-io-ext = { path = "io-ext" }
-key-exchange = { path = "key-exchange" }
-packet-io = { path = "packet-io" }
-protocol = { path = "protocol" }
-
-aes = "0.8.4"
-anyhow = "1.0.99"
-async-compression = "0.4.33"
-cfb8 = "0.8.1"
-cipher = "0.4.4"
-clap = "4.5.46"
-fastrand = "2.1.1"
-md5 = "0.8.0"
-parking_lot = "0.12.4"
-rand = "0.8.5"
-reqwest = { version = "0.12.23", default-features = false, features = [
-  "charset",
-  "http2",
-  "rustls-tls",
-  "system-proxy"
-] }
-rsa = "0.9.8"
-serde = "1.0.228"
-serde_json = "1.0.145"
-sha1 = "0.10.6"
-thiserror = "2.0.16"
-tokio = "1.48.0"
-tracing = "0.1.41"
-tracing-subscriber = { version = "0.3.19", default-features = false, features = [
+clap = "4.5.60"
+thiserror = "2.0.18"
+tokio = "1.50.0"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.22", default-features = false, features = [
   "ansi",
   "env-filter",
   "fmt",
   "smallvec"
 ] }
-uuid = "1.18.1"
 
 [workspace.lints.clippy]
 cargo      = { level = "deny", priority = -1 }
