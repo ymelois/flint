@@ -21,6 +21,10 @@ tracing-subscriber = { version = "0.3.22", default-features = false, features = 
   "smallvec"
 ] }
 
+[workspace.lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
 [workspace.lints.clippy]
 cargo      = { level = "deny", priority = -1 }
 complexity = { level = "deny", priority = -1 }
@@ -30,10 +34,13 @@ style      = { level = "deny", priority = -1 }
 suspicious = { level = "deny", priority = -1 }
 
 allow_attributes_without_reason = "deny"
+arithmetic_side_effects = "deny"
+clone_on_ref_ptr = "deny"
+cognitive_complexity = "deny"
+doc_paragraphs_missing_punctuation = "deny"
 float_arithmetic = "deny"
-match_same_arms = "allow"
 missing_assert_message = "deny"
-missing_errors_doc = "allow"
+missing_docs_in_private_items = "deny"
 multiple_crate_versions = "allow"
 rc_buffer = "deny"
 rc_mutex = "deny"
@@ -42,9 +49,6 @@ semicolon_outside_block = "deny"
 single_char_lifetime_names = "deny"
 str_to_string = "deny"
 string_lit_chars_any = "deny"
-string_to_string = "deny"
-struct_field_names = "allow"
-undocumented_unsafe_blocks = "deny"
 unnecessary_self_imports = "deny"
 unneeded_field_pattern = "deny"
 unseparated_literal_suffix = "deny"
