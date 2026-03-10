@@ -5,7 +5,7 @@ authors.workspace = true
 edition.workspace = true
 description = "Proxy for your minecraft server"
 repository.workspace = true
-license = "MIT"
+license = "MPL-2.0"
 publish = false
 
 [dependencies]

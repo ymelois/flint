@@ -20,3 +20,9 @@ Options:
   -h, --help                       Print help
   -V, --version                    Print version
 ```
+
+## License
+
+The Flint proxy is licensed under the [`Mozilla Public License 2.0`](LICENSE-MPL).
+
+The Flint libraries are licensed under either of [`Apache License 2.0`](LICENSE-APACHE) or [`MIT License`](LICENSE-MIT) at your option.
