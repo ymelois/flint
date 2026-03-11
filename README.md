@@ -1,22 +1,23 @@
-## Proxy
+# Flint
 
-### Build
+## Build
 
 ```bash
 cargo build --package flint --release
 ```
 
-### Usage
+## Usage
 
 ```
-A proxy server for Minecraft
+Proxy for your minecraft server
 
-Usage: proxy [OPTIONS] --server-host <SERVER_HOST>
+Usage: flint [OPTIONS]
 
 Options:
-      --proxy-port <PROXY_PORT>    [env: PROXY_PORT=] [default: 35565]
-      --server-host <SERVER_HOST>  [env: SERVER_HOST=]
-      --server-port <SERVER_PORT>  [env: SERVER_PORT=] [default: 25565]
+      --proxy-ip <PROXY_IP>        The proxy IP [env: PROXY_IP=] [default: 127.0.0.1]
+      --proxy-port <PROXY_PORT>    The proxy port [env: PROXY_PORT=] [default: 35565]
+      --server-ip <SERVER_IP>      The proxied server IP [env: SERVER_IP=] [default: 127.0.0.1]
+      --server-port <SERVER_PORT>  The proxied server port [env: SERVER_PORT=] [default: 25565]
   -h, --help                       Print help
   -V, --version                    Print version
 ```
