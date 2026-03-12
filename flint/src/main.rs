@@ -4,6 +4,7 @@ mod cli;
 mod config;
 mod error;
 
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser as _;
@@ -33,15 +34,18 @@ use crate::error::Error;
 const CARGO_CRATE_NAME: &str = env!("CARGO_CRATE_NAME");
 
 #[tokio::main]
-async fn main() -> Result<(), Error> {
+async fn main() -> ExitCode {
     init_tracing();
 
     select! {
-        res = run() => res?,
+        Err(err) = run() => {
+            error!(error = %err);
+            return ExitCode::FAILURE;
+        },
         _ = signal::ctrl_c() => debug!("Received SIGINT, shutting down"),
     }
 
-    Ok(())
+    ExitCode::SUCCESS
 }
 
 /// Initializes tracing with logging to stdout.
