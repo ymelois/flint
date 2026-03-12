@@ -1,17 +1,16 @@
 //! Flint is a proxy for your minecraft server.
 
 mod cli;
+mod client;
 mod config;
 mod error;
+mod server;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser as _;
-use tokio::net::{
-    TcpListener,
-    TcpStream,
-};
+use tokio::net::TcpListener;
 use tokio::{
     io,
     select,
@@ -27,8 +26,16 @@ use tracing::{
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::Args;
+use crate::client::{
+    ClientListener as _,
+    ClientSession,
+};
 use crate::config::Config;
 use crate::error::Error;
+use crate::server::{
+    ServerConnection,
+    ServerRegistry,
+};
 
 /// The name of the crate.
 const CARGO_CRATE_NAME: &str = env!("CARGO_CRATE_NAME");
@@ -73,12 +80,16 @@ async fn run() -> Result<(), Error> {
     let args = Args::parse();
 
     let config = Config::read(args.config_path).await?;
-    let config = Arc::new(config);
 
     let listener = TcpListener::bind(config.proxy.bind).await?;
 
+    let registry = ServerRegistry::new(config);
+    let registry = Arc::new(registry);
+
     loop {
-        let (client, client_addr) = match listener.accept().await {
+        let registry = Arc::clone(&registry);
+
+        let client = match listener.accept_client().await {
             Ok(res) => res,
             Err(err) => {
                 error!("could not get client: {err}");
@@ -86,15 +97,11 @@ async fn run() -> Result<(), Error> {
             }
         };
 
-        client.set_nodelay(true)?;
-
-        let config = Arc::clone(&config);
-
-        let connection_span = info_span!("connect", %client_addr);
+        let connection_span = info_span!("connect", %client.addr);
 
         tokio::spawn(
             async move {
-                if let Err(err) = run_client_connection(config, client).await {
+                if let Err(err) = run_client_connection(&registry, client).await {
                     error!(error = %err);
                 }
             }
@@ -105,19 +112,25 @@ async fn run() -> Result<(), Error> {
 
 /// Connects the client to the server.
 async fn run_client_connection(
-    config: Arc<Config>,
-    mut client: TcpStream,
+    registry: &ServerRegistry,
+    client: ClientSession,
 ) -> Result<(), Error> {
     trace!("Accepted client connection");
 
-    let default_server = config.default_server();
+    let server = registry.connect_default().await?;
 
-    let mut server = TcpStream::connect(default_server.address).await?;
-
-    server.set_nodelay(true)?;
-
-    io::copy_bidirectional(&mut client, &mut server).await?;
+    proxy_loop(client, server).await?;
 
     trace!("Closed connection for client");
+    Ok(())
+}
+
+/// Runs the proxy packet handling.
+async fn proxy_loop(
+    mut client: ClientSession,
+    mut server: ServerConnection,
+) -> Result<(), Error> {
+    // TODO: parse packets
+    io::copy_bidirectional(&mut client.stream, &mut server.stream).await?;
     Ok(())
 }
