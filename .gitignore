@@ -1,5 +1,6 @@
 result
 server/
+flint.toml
 
 # IDE
 .idea/

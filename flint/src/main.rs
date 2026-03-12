@@ -1,13 +1,15 @@
 //! Flint is a proxy for your minecraft server.
 
 mod cli;
+mod config;
 mod error;
+
+use std::sync::Arc;
 
 use clap::Parser as _;
 use tokio::net::{
     TcpListener,
     TcpStream,
-    ToSocketAddrs,
 };
 use tokio::{
     io,
@@ -16,13 +18,15 @@ use tokio::{
 };
 use tracing::{
     Instrument as _,
+    debug,
     error,
-    info,
     info_span,
+    trace,
 };
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::Args;
+use crate::config::Config;
 use crate::error::Error;
 
 /// The name of the crate.
@@ -34,7 +38,7 @@ async fn main() -> Result<(), Error> {
 
     select! {
         res = run() => res?,
-        _ = signal::ctrl_c() => info!("Received SIGINT, shutting down"),
+        _ = signal::ctrl_c() => debug!("Received SIGINT, shutting down"),
     }
 
     Ok(())
@@ -64,10 +68,10 @@ fn init_tracing() {
 async fn run() -> Result<(), Error> {
     let args = Args::parse();
 
-    let proxy_addr = (args.proxy_ip, args.proxy_port);
-    let server_addr = (args.server_ip, args.server_port);
+    let config = Config::read(args.config_path).await?;
+    let config = Arc::new(config);
 
-    let listener = TcpListener::bind(proxy_addr).await?;
+    let listener = TcpListener::bind(config.proxy.bind).await?;
 
     loop {
         let (client, client_addr) = match listener.accept().await {
@@ -78,11 +82,15 @@ async fn run() -> Result<(), Error> {
             }
         };
 
+        client.set_nodelay(true)?;
+
+        let config = Arc::clone(&config);
+
         let connection_span = info_span!("connect", %client_addr);
 
         tokio::spawn(
             async move {
-                if let Err(err) = connect(client, server_addr).await {
+                if let Err(err) = run_client_connection(config, client).await {
                     error!(error = %err);
                 }
             }
@@ -92,22 +100,20 @@ async fn run() -> Result<(), Error> {
 }
 
 /// Connects the client to the server.
-async fn connect<A>(
+async fn run_client_connection(
+    config: Arc<Config>,
     mut client: TcpStream,
-    server_addr: A,
-) -> Result<(), Error>
-where
-    A: ToSocketAddrs,
-{
-    info!("Accepted client connection");
+) -> Result<(), Error> {
+    trace!("Accepted client connection");
 
-    let mut server = TcpStream::connect(server_addr).await?;
+    let default_server = config.default_server();
 
-    client.set_nodelay(true)?;
+    let mut server = TcpStream::connect(default_server.address).await?;
+
     server.set_nodelay(true)?;
 
     io::copy_bidirectional(&mut client, &mut server).await?;
 
-    info!("Closed connection for client");
+    trace!("Closed connection for client");
     Ok(())
 }
