@@ -2,6 +2,9 @@
 
 use std::io::Error as IoError;
 
+use flint_protocol::dec::Error as ProtocolDecodeError;
+use flint_protocol::enc::Error as ProtocolEncodeError;
+
 use crate::config::Error as ConfigError;
 use crate::server::Error as ServerError;
 
@@ -19,4 +22,12 @@ pub enum Error {
     /// Server error.
     #[error("Server error: {0}")]
     Server(#[from] ServerError),
+
+    /// Protocol decode error.
+    #[error("Protocol decode error: {0}")]
+    ProtocolDecode(#[from] ProtocolDecodeError),
+
+    /// Protocol encode error.
+    #[error("Protocol encode error: {0}")]
+    ProtocolEncode(#[from] ProtocolEncodeError),
 }

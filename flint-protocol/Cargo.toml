@@ -1,5 +1,5 @@
 [package]
-name = "protocol"
+name = "flint-protocol"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true
@@ -8,11 +8,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-packet-io.workspace = true
-serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
 thiserror.workspace = true
-uuid = { workspace = true, features = ["serde"] }
+tokio-util = { workspace = true, features = ["full"] }
 
 [lints]
 workspace = true
