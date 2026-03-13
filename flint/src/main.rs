@@ -10,17 +10,10 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser as _;
-use flint_protocol::FrameCodec;
-use futures::SinkExt as _;
 use tokio::net::TcpListener;
 use tokio::{
     select,
     signal,
-};
-use tokio_stream::StreamExt as _;
-use tokio_util::codec::{
-    FramedRead,
-    FramedWrite,
 };
 use tracing::{
     Instrument as _,
@@ -35,10 +28,12 @@ use crate::cli::Args;
 use crate::client::{
     ClientListener as _,
     ClientSession,
+    Error as ClientError,
 };
 use crate::config::Config;
 use crate::error::Error;
 use crate::server::{
+    Error as ServerError,
     ServerConnection,
     ServerRegistry,
 };
@@ -133,31 +128,31 @@ async fn run_client_connection(
 
 /// Runs the proxy packet handling.
 async fn proxy_loop(
-    client: ClientSession,
-    server: ServerConnection,
+    mut client: ClientSession,
+    mut server: ServerConnection,
 ) -> Result<(), Error> {
-    let (client_read, client_write) = client.stream.into_split();
-    let (server_read, server_write) = server.stream.into_split();
-
-    let mut framed_client_read = FramedRead::new(client_read, FrameCodec);
-    let mut framed_client_write = FramedWrite::new(client_write, FrameCodec);
-
-    let mut framed_server_read = FramedRead::new(server_read, FrameCodec);
-    let mut framed_server_write = FramedWrite::new(server_write, FrameCodec);
-
     loop {
         select! {
-            Some(res) = framed_client_read.next() => {
+            res = client.read_frame() => {
+                if let Err(ClientError::StreamClosed) = res {
+                    return Ok(());
+                }
+
                 let frame = res?;
                 trace!(?frame);
-                framed_server_write.send(frame).await?;
+
+                server.send(frame).await?;
             },
-            Some(res) = framed_server_read.next() => {
+            res = server.read_frame() => {
+                if let Err(ServerError::StreamClosed) = res {
+                    return Ok(());
+                }
+
                 let frame = res?;
                 trace!(?frame);
-                framed_client_write.send(frame).await?;
+
+                client.send(frame).await?;
             },
-            else => return Ok(()),
         }
     }
 }

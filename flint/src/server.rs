@@ -3,7 +3,21 @@
 use std::io::Error as IoError;
 use std::net::SocketAddr;
 
+use flint_protocol::FrameCodec;
+use flint_protocol::dec::Error as ProtocolDecodeError;
+use flint_protocol::enc::Error as ProtocolEncodeError;
+use flint_protocol::types::Frame;
+use futures::SinkExt as _;
 use tokio::net::TcpStream;
+use tokio::net::tcp::{
+    OwnedReadHalf,
+    OwnedWriteHalf,
+};
+use tokio_stream::StreamExt as _;
+use tokio_util::codec::{
+    FramedRead,
+    FramedWrite,
+};
 
 use crate::config::Config;
 
@@ -17,12 +31,27 @@ pub enum Error {
     /// Stream setting `TCP_NODELAY` error.
     #[error("Stream setting TCP_NODELAY error: {0}")]
     StreamNodelay(IoError),
+
+    /// Protocol decode error.
+    #[error("Protocol decode error: {0}")]
+    ProtocolDecode(ProtocolDecodeError),
+
+    /// Protocol encode error.
+    #[error("Protocol encode error: {0}")]
+    ProtocolEncode(ProtocolEncodeError),
+
+    /// Stream closed.
+    #[error("Stream closed")]
+    StreamClosed,
 }
 
 /// A server connection with the proxy.
 pub struct ServerConnection {
-    /// TCP stream of the server connection.
-    pub stream: TcpStream,
+    /// Framed stream reader.
+    framed_stream_read: FramedRead<OwnedReadHalf, FrameCodec>,
+    /// Framed stream writer.
+    framed_stream_write: FramedWrite<OwnedWriteHalf, FrameCodec>,
+
     /// Server address.
     pub _addr: SocketAddr,
 }
@@ -52,9 +81,36 @@ impl ServerRegistry {
 
         stream.set_nodelay(true).map_err(Error::StreamNodelay)?;
 
+        let (stream_read, stream_write) = stream.into_split();
+
+        let framed_stream_read = FramedRead::new(stream_read, FrameCodec);
+        let framed_stream_write = FramedWrite::new(stream_write, FrameCodec);
+
         Ok(ServerConnection {
-            stream,
+            framed_stream_read,
+            framed_stream_write,
             _addr: addr,
         })
+    }
+}
+
+impl ServerConnection {
+    /// Reads the next frame from the server stream.
+    pub async fn read_frame(&mut self) -> Result<Frame, Error> {
+        match self.framed_stream_read.next().await {
+            Some(res) => res.map_err(Error::ProtocolDecode),
+            None => Err(Error::StreamClosed),
+        }
+    }
+
+    /// Sends a frame to the server stream.
+    pub async fn send(
+        &mut self,
+        frame: Frame,
+    ) -> Result<(), Error> {
+        self.framed_stream_write
+            .send(frame)
+            .await
+            .map_err(Error::ProtocolEncode)
     }
 }
