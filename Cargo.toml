@@ -13,8 +13,10 @@ repository = "https://github.com/sehnryr/flint"
 [workspace.dependencies]
 flint-protocol = { path = "flint-protocol" }
 
+bytes = "1.11.1"
 clap = "4.5.60"
 futures = "0.3.32"
+paste = "1.0.15"
 serde = { version = "1.0.228", features = ["derive"] }
 thiserror = "2.0.18"
 tokio = "1.50.0"

@@ -8,6 +8,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+bytes.workspace = true
+paste.workspace = true
 thiserror.workspace = true
 tokio-util = { workspace = true, features = ["full"] }
 

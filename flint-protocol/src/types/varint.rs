@@ -15,86 +15,51 @@
 //! The 5th byte can only use its lower 4 bits (bits 0-3), since 4 * 7 = 28 bits
 //! are covered by bytes 1-4 and `u32` has 32 bits total.
 //! Any value with bits 4-6 set in the 5th byte would overflow as `u32` and is
-//! rejected as [`Error::Invalid`].
+//! rejected as [`Error::InvalidVarInt`].
 
-use tokio_util::bytes::{
-    BufMut as _,
-    BytesMut,
+use bytes::{
+    Buf,
+    BufMut,
 };
 
-/// Error when decoding a `VarInt`.
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum Error {
-    /// The encoded value overflows a `u32`, likely a `VarLong`.
-    #[error("Invalid data when decoding a VarInt")]
-    Invalid,
-
-    /// The slice ended mid-varint; more bytes are needed.
-    #[error("Incomplete data when decoding a VarInt")]
-    Incomplete,
-}
+use crate::dec::{
+    Decode,
+    Error as DecodeError,
+};
+use crate::enc::Encode;
+use crate::types::Bounded;
 
 /// A variable-length encoded `u32`.
-///
-/// Stores both the decoded value and the number of bytes it occupies
-/// in the stream, so the caller can advance their buffer cursor without
-/// re-scanning.
 #[derive(Debug, PartialEq, Eq)]
-pub struct VarInt {
-    /// The decoded integer value.
-    value: u32,
-    /// Number of bytes this varint occupies in the encoded stream (1-5).
-    size: u8,
-}
+pub struct VarInt(pub(crate) u32);
 
 impl VarInt {
-    /// Creates a `VarInt` from a `u32`, computing the encoded byte count.
-    ///
-    /// The size is `ceil(bit_length / 7)` where `bit_length` is the minimum
-    /// number of bits needed to represent `value`. The `| 1` ensures `value =
-    /// 0` is treated as having a bit length of 1, producing `size = 1`.
+    /// Creates a `VarInt` from a `u32`.
     #[must_use]
     #[inline]
-    #[allow(clippy::cast_possible_truncation, reason = "size is at most 5")]
-    pub const fn new(value: u32) -> Self {
-        let size = 32_u32
-            .saturating_sub((value | 1).leading_zeros())
-            .saturating_add(6)
-            / 7;
+    pub const fn new(value: u32) -> Self { Self(value) }
 
-        Self {
-            value,
-            size: size as u8,
-        }
-    }
-
-    /// Decodes a `VarInt` from the front of `src`.
-    ///
-    /// Trailing bytes beyond the varint are ignored; use [`VarInt::size`] to
-    /// advance the stream cursor.
-    ///
-    /// # Errors
-    ///
-    /// - [`Error::Incomplete`]: `src` ended before the varint was complete.
-    /// - [`Error::Invalid`]: all 5 bytes had the continuation bit set, or the
-    ///   5th byte has bits 4-6 set (value would overflow `u32`).
+    /// Returns the decoded integer value.
+    #[must_use]
     #[inline]
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "size is at most 5 so fits in u8; value upper bits are intentionally discarded \
-                  by as u32"
-    )]
-    pub fn decode(src: &[u8]) -> Result<Self, Error> {
-        if src.is_empty() {
-            return Err(Error::Incomplete);
+    pub const fn value(&self) -> u32 { self.0 }
+}
+
+impl Decode<'_> for VarInt {
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, DecodeError> {
+        if !src.has_remaining() {
+            return Err(DecodeError::Incomplete {
+                requested: 1,
+                available: 0,
+            });
         }
 
         // Copy up to 5 bytes into an 8-byte buffer so we can do a single u64 load.
         // Bytes beyond n stay zero, which have bit 7 clear and act as synthetic
         // terminators during the search below.
-        let n = src.len().min(5);
+        let n = src.chunk().len().min(5);
         let mut buf = [0_u8; 8];
-        buf[..n].copy_from_slice(&src[..n]);
+        buf[..n].copy_from_slice(&src.chunk()[..n]);
         let packed = u64::from_le_bytes(buf);
 
         // The 5th byte may only use its lower 4 bits (bits 0-3). If any of
@@ -114,7 +79,7 @@ impl VarInt {
         // bytes (or the overflow contamination above triggered): invalid.
         let terminators = !packed & cont_bits;
         if terminators == 0 {
-            return Err(Error::Invalid);
+            return Err(DecodeError::InvalidVarInt);
         }
 
         // The first terminator's byte index gives the varint length.
@@ -124,8 +89,15 @@ impl VarInt {
 
         // If the first apparent terminator was a zero-padded byte past the
         // end of src, the varint was truncated: incomplete.
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "n is at most 5 so fits in u32"
+        )]
         if size > n as u32 {
-            return Err(Error::Incomplete);
+            return Err(DecodeError::Incomplete {
+                requested: size as usize,
+                available: n,
+            });
         }
 
         // Mask off bytes beyond size so trailing bytes in src do not bleed
@@ -148,22 +120,33 @@ impl VarInt {
             | ((data & (0x7F << 24)) >> 3)
             | ((data & (0x7F << 32)) >> 4);
 
-        Ok(VarInt {
-            value: value as u32,
-            size: size as u8,
-        })
-    }
+        src.advance(size as usize);
 
-    /// Encodes this `VarInt` and appends the bytes to `dst`.
-    ///
-    /// Pre-builds all 5 bytes into a `u64` with continuation bits set on
-    /// every byte, then clears the continuation bit on the last byte only,
-    /// and writes the used portion in a single `put_slice` call.
-    pub fn encode(
-        &self,
-        dst: &mut BytesMut,
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "value upper bits are intentionally discarded by as u32"
+        )]
+        Ok(VarInt(value as u32))
+    }
+}
+
+impl<const MAX_BITS: usize> Decode<'_> for Bounded<VarInt, MAX_BITS> {
+    fn decode<B: Buf>(buf: &mut B) -> Result<Self, DecodeError> {
+        let value = VarInt::decode(buf)?;
+        if value.0 > 1 << MAX_BITS {
+            Err(DecodeError::InvalidVarInt)
+        } else {
+            Ok(Bounded(value))
+        }
+    }
+}
+
+impl Encode for VarInt {
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
     ) {
-        let v = u64::from(self.value);
+        let v = u64::from(self.0);
 
         // Pack all 5 bytes with continuation bits pre-set everywhere.
         // The last byte will have its continuation bit cleared below.
@@ -174,26 +157,40 @@ impl VarInt {
             | (((v >> 21) & 0x7F | 0x80) << 24)
             | (((v >> 28) | 0x80) << 32);
 
+        // Compute the encoded byte count: ceil(bit_length / 7), where
+        // bit_length is the minimum number of bits needed to represent the
+        // value. The `| 1` ensures value = 0 is treated as having a bit
+        // length of 1, producing size = 1.
+        let size = 32_u32
+            .saturating_sub((self.0 | 1).leading_zeros())
+            .saturating_add(6)
+            / 7;
+
         // Clear bit 7 of the last byte: it must not have the continuation bit
         // set since it signals the end of the varint.
-        packed &= !(0x80_u64 << self.size.saturating_sub(1).saturating_mul(8));
+        packed &= !(0x80_u64 << size.saturating_sub(1).saturating_mul(8));
 
-        dst.put_slice(&packed.to_le_bytes()[..self.size as usize]);
+        dst.put_slice(&packed.to_le_bytes()[..size as usize]);
     }
+}
 
-    /// Returns the number of bytes this `VarInt` occupies in the stream.
-    #[must_use]
-    #[inline]
-    pub const fn size(&self) -> u8 { self.size }
-
-    /// Returns the decoded integer value.
-    #[must_use]
-    #[inline]
-    pub const fn value(&self) -> u32 { self.value }
+impl<const MAX_BYTES: usize> Encode for Bounded<VarInt, MAX_BYTES> {
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
+    ) {
+        self.0.encode(dst);
+    }
 }
 
 #[cfg(test)]
 mod tests {
+
+    use bytes::{
+        BufMut as _,
+        BytesMut,
+    };
+
     use super::*;
 
     fn encode_to_vec(value: u32) -> Vec<u8> {
@@ -204,142 +201,96 @@ mod tests {
 
     fn round_trip(value: u32) {
         let encoded = encode_to_vec(value);
-        let decoded = VarInt::decode(&encoded).expect("round-trip decode failed");
+        let decoded = VarInt::decode(&mut encoded.as_slice()).expect("round-trip decode failed");
         assert_eq!(decoded.value(), value);
-        assert_eq!(decoded.size() as usize, encoded.len());
     }
 
     // --- decode ---
 
-    #[test]
-    fn decode_single_byte_zero() {
-        assert_eq!(
-            VarInt::decode(&[0x00]),
-            Ok(VarInt {
-                value: 0,
-                size: 1
-            })
-        );
+    fn assert_decode(
+        input: &[u8],
+        expected_value: u32,
+    ) {
+        let v = VarInt::decode(&mut &input[..]).expect("decode failed");
+        assert_eq!(v.value(), expected_value);
     }
+
+    #[test]
+    fn decode_single_byte_zero() { assert_decode(&[0x00], 0); }
 
     #[test]
     fn decode_single_byte_max() {
         // 127 = 0x7F, fits in one byte with no continuation bit
-        assert_eq!(
-            VarInt::decode(&[0x7F]),
-            Ok(VarInt {
-                value: 127,
-                size: 1
-            })
-        );
+        assert_decode(&[0x7F], 127);
     }
 
     #[test]
     fn decode_two_bytes() {
         // [0x80, 0x01]: payload = 0 | (1 << 7) = 128
-        assert_eq!(
-            VarInt::decode(&[0x80, 0x01]),
-            Ok(VarInt {
-                value: 128,
-                size: 2
-            })
-        );
+        assert_decode(&[0x80, 0x01], 128);
     }
 
     #[test]
     fn decode_three_bytes() {
         // [0xFF, 0xFF, 0x7F]: 127 | (127 << 7) | (127 << 14) = 2_097_151
-        assert_eq!(
-            VarInt::decode(&[0xFF, 0xFF, 0x7F]),
-            Ok(VarInt {
-                value: 2_097_151,
-                size: 3
-            })
-        );
+        assert_decode(&[0xFF, 0xFF, 0x7F], 2_097_151);
     }
 
     #[test]
-    fn decode_four_bytes() {
-        assert_eq!(
-            VarInt::decode(&[0xFF, 0xFF, 0xFF, 0x7F]),
-            Ok(VarInt {
-                value: 268_435_455,
-                size: 4
-            })
-        );
-    }
+    fn decode_four_bytes() { assert_decode(&[0xFF, 0xFF, 0xFF, 0x7F], 268_435_455); }
 
     #[test]
     fn decode_five_bytes_i32_max() {
         // i32::MAX = 0x7FFF_FFFF -> [0xFF, 0xFF, 0xFF, 0xFF, 0x07]
-        assert_eq!(
-            VarInt::decode(&[0xFF, 0xFF, 0xFF, 0xFF, 0x07]),
-            Ok(VarInt {
-                value: i32::MAX.cast_unsigned(),
-                size: 5
-            })
-        );
+        assert_decode(&[0xFF, 0xFF, 0xFF, 0xFF, 0x07], i32::MAX.cast_unsigned());
     }
 
     #[test]
     fn decode_five_bytes_i32_min() {
         // i32::MIN as u32 = 0x8000_0000 -> [0x80, 0x80, 0x80, 0x80, 0x08]
-        assert_eq!(
-            VarInt::decode(&[0x80, 0x80, 0x80, 0x80, 0x08]),
-            Ok(VarInt {
-                value: i32::MIN.cast_unsigned(),
-                size: 5
-            })
-        );
+        assert_decode(&[0x80, 0x80, 0x80, 0x80, 0x08], i32::MIN.cast_unsigned());
     }
 
     #[test]
     fn decode_ignores_trailing_bytes() {
         // Only the first complete varint is consumed; 0xAA and 0xBB are ignored
-        assert_eq!(
-            VarInt::decode(&[0x01, 0xAA, 0xBB]),
-            Ok(VarInt {
-                value: 1,
-                size: 1
-            })
-        );
+        assert_decode(&[0x01, 0xAA, 0xBB], 1);
     }
 
     #[test]
     fn decode_error_empty_slice() {
-        assert_eq!(VarInt::decode(&[]), Err(Error::Incomplete));
+        let err = VarInt::decode(&mut [].as_slice()).expect_err("should fail");
+        assert!(matches!(err, DecodeError::Incomplete { .. }));
     }
 
     #[test]
     fn decode_error_truncated_after_one_continuation_byte() {
         // 0x80 signals more bytes follow but there are none
-        assert_eq!(VarInt::decode(&[0x80]), Err(Error::Incomplete));
+        let err = VarInt::decode(&mut [0x80].as_slice()).expect_err("should fail");
+        assert!(matches!(err, DecodeError::Incomplete { .. }));
     }
 
     #[test]
     fn decode_error_truncated_after_four_continuation_bytes() {
-        assert_eq!(
-            VarInt::decode(&[0x80, 0x80, 0x80, 0x80]),
-            Err(Error::Incomplete)
-        );
+        let err =
+            VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80].as_slice()).expect_err("should fail");
+        assert!(matches!(err, DecodeError::Incomplete { .. }));
     }
 
     #[test]
     fn decode_error_all_five_continuation_bits_set() {
         // No terminating byte in the 5-byte window: value exceeds u32
-        assert_eq!(
-            VarInt::decode(&[0x80, 0x80, 0x80, 0x80, 0x80]),
-            Err(Error::Invalid)
-        );
+        let err = VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80, 0x80].as_slice())
+            .expect_err("should fail");
+        assert!(matches!(err, DecodeError::InvalidVarInt));
     }
 
     #[test]
     fn decode_error_fifth_byte_overflow() {
         // 5th byte = 0x10: bits 4-6 are set, value would exceed u32::MAX
-        assert_eq!(
-            VarInt::decode(&[0x80, 0x80, 0x80, 0x80, 0x10]),
-            Err(Error::Invalid)
-        );
+        let err = VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80, 0x10].as_slice())
+            .expect_err("should fail");
+        assert!(matches!(err, DecodeError::InvalidVarInt));
     }
 
     // --- encode ---
@@ -422,19 +373,6 @@ mod tests {
     fn round_trip_powers_of_two() {
         for exp in 0..32_u32 {
             round_trip(1_u32.wrapping_shl(exp));
-        }
-    }
-
-    #[test]
-    fn new_size_matches_encode_length() {
-        for value in [0_u32, 127, 128, 16_383, 16_384, 2_097_151, u32::MAX] {
-            let v = VarInt::new(value);
-            let encoded = encode_to_vec(value);
-            assert_eq!(
-                v.size() as usize,
-                encoded.len(),
-                "size mismatch for value {value}"
-            );
         }
     }
 }
