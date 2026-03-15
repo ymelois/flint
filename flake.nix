@@ -10,6 +10,23 @@
         rust-analyzer-src.follows = "";
       };
     };
+
+    vineflower-jar = {
+      url = "https://github.com/Vineflower/vineflower/releases/download/1.11.2/vineflower-1.11.2.jar";
+      flake = false;
+    };
+
+    minecraft-client-jar = {
+      # 26.1-pre-2
+      url = "https://piston-data.mojang.com/v1/objects/93079d0d5608af9e10283be6be89b67a772d0c8f/client.jar";
+      flake = false;
+    };
+
+    minecraft-server-jar = {
+      # 26.1-pre-2
+      url = "https://piston-data.mojang.com/v1/objects/f48ed6831e21ca9a94c508d7fef3e80d2fc7836e/server.jar";
+      flake = false;
+    };
   };
 
   outputs =
@@ -17,7 +34,7 @@
       nixpkgs,
       fenix,
       ...
-    }:
+    }@inputs:
     let
       inherit (nixpkgs) lib;
 
@@ -44,24 +61,40 @@
       packages = forAllSystems supportedSystems (
         pkgs:
         let
-          vineflower = builtins.fetchurl {
-            url = "https://github.com/Vineflower/vineflower/releases/download/1.11.2/vineflower-1.11.2.jar";
-            sha256 = "sha256:1gznakfymhlf589wsgm289w3s0wfr3gysjrc81h4kcvqgxg43qp1";
-          };
-
-          jar = builtins.fetchurl {
-            # 26.1-snapshot-6
-            url = "https://piston-data.mojang.com/v1/objects/c9028621e9dccd9b162d33b5188db8518299b792/client.jar";
-            sha256 = "sha256:17fhxjmyy6b48sfwhv16csk0jw66sqci4i996rnp38r2zsnf38kc";
-          };
-
-          decompiled = pkgs.stdenv.mkDerivation {
-            name = "minecraft-client-decompiled";
-            src = jar;
+          decompiled-minecraft-client-jar = pkgs.stdenv.mkDerivation {
+            name = "decompiled-minecraft-client-jar";
+            src = inputs.minecraft-client-jar;
             dontUnpack = true;
             nativeBuildInputs = [ pkgs.jdk ];
             buildPhase = ''
-              java -jar ${vineflower} $src out
+              java -jar ${inputs.vineflower-jar} $src out
+            '';
+            installPhase = ''
+              cp -r out $out
+            '';
+          };
+
+          decompiled-minecraft-server-jar = pkgs.stdenv.mkDerivation {
+            name = "decompiled-minecraft-server-jar";
+            src = inputs.minecraft-server-jar;
+            dontUnpack = true;
+            nativeBuildInputs = [ pkgs.jdk ];
+            buildPhase = ''
+              java -jar ${inputs.vineflower-jar} $src out
+            '';
+            installPhase = ''
+              cp -r out $out
+            '';
+          };
+
+          authlib-jar = "${decompiled-minecraft-server-jar}/META-INF/libraries/com/mojang/authlib/7.0.62/authlib-7.0.62.jar";
+          decompiled-authlib-jar = pkgs.stdenv.mkDerivation {
+            name = "decompiled-authlib-jar";
+            src = authlib-jar;
+            dontUnpack = true;
+            nativeBuildInputs = [ pkgs.jdk ];
+            buildPhase = ''
+              java -jar ${inputs.vineflower-jar} $src out
             '';
             installPhase = ''
               cp -r out $out
@@ -69,7 +102,9 @@
           };
         in
         {
-          default = decompiled;
+          decompiled-client = decompiled-minecraft-client-jar;
+          decompiled-server = decompiled-minecraft-server-jar;
+          decompiled-authlib = decompiled-authlib-jar;
         }
       );
 

@@ -21,6 +21,30 @@
         "type": "github"
       }
     },
+    "minecraft-client-jar": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-mzl1spYR0MkdIkxR00K2jRD12P5MegYjmEHrxH1LiMs=",
+        "type": "file",
+        "url": "https://piston-data.mojang.com/v1/objects/93079d0d5608af9e10283be6be89b67a772d0c8f/client.jar"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://piston-data.mojang.com/v1/objects/93079d0d5608af9e10283be6be89b67a772d0c8f/client.jar"
+      }
+    },
+    "minecraft-server-jar": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-0Zdo/64ww/9DsFMjlooLRgZ4lTW73zwkPk+iVPq7emY=",
+        "type": "file",
+        "url": "https://piston-data.mojang.com/v1/objects/f48ed6831e21ca9a94c508d7fef3e80d2fc7836e/server.jar"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://piston-data.mojang.com/v1/objects/f48ed6831e21ca9a94c508d7fef3e80d2fc7836e/server.jar"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1772771118,
@@ -40,7 +64,22 @@
     "root": {
       "inputs": {
         "fenix": "fenix",
-        "nixpkgs": "nixpkgs"
+        "minecraft-client-jar": "minecraft-client-jar",
+        "minecraft-server-jar": "minecraft-server-jar",
+        "nixpkgs": "nixpkgs",
+        "vineflower-jar": "vineflower-jar"
+      }
+    },
+    "vineflower-jar": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-1O+4fWvOIwf98iHraGWxD1lnjK67scbpKyWxEaILLIU=",
+        "type": "file",
+        "url": "https://github.com/Vineflower/vineflower/releases/download/1.11.2/vineflower-1.11.2.jar"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/Vineflower/vineflower/releases/download/1.11.2/vineflower-1.11.2.jar"
       }
     }
   },
