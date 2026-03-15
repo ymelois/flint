@@ -3,10 +3,10 @@
 use std::io::Error as IoError;
 use std::net::SocketAddr;
 
-use flint_protocol::FrameCodec;
+use flint_protocol::PacketCodec;
 use flint_protocol::dec::Error as ProtocolDecodeError;
 use flint_protocol::enc::Error as ProtocolEncodeError;
-use flint_protocol::types::Frame;
+use flint_protocol::types::RawPacket;
 use futures::SinkExt as _;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{
@@ -48,9 +48,9 @@ pub enum Error {
 /// A server connection with the proxy.
 pub struct ServerConnection {
     /// Framed stream reader.
-    framed_stream_read: FramedRead<OwnedReadHalf, FrameCodec>,
+    framed_stream_read: FramedRead<OwnedReadHalf, PacketCodec>,
     /// Framed stream writer.
-    framed_stream_write: FramedWrite<OwnedWriteHalf, FrameCodec>,
+    framed_stream_write: FramedWrite<OwnedWriteHalf, PacketCodec>,
 
     /// Server address.
     pub _addr: SocketAddr,
@@ -83,8 +83,8 @@ impl ServerRegistry {
 
         let (stream_read, stream_write) = stream.into_split();
 
-        let framed_stream_read = FramedRead::new(stream_read, FrameCodec);
-        let framed_stream_write = FramedWrite::new(stream_write, FrameCodec);
+        let framed_stream_read = FramedRead::new(stream_read, PacketCodec);
+        let framed_stream_write = FramedWrite::new(stream_write, PacketCodec);
 
         Ok(ServerConnection {
             framed_stream_read,
@@ -95,21 +95,21 @@ impl ServerRegistry {
 }
 
 impl ServerConnection {
-    /// Reads the next frame from the server stream.
-    pub async fn read_frame(&mut self) -> Result<Frame, Error> {
+    /// Reads the next packet from the server stream.
+    pub async fn read_packet(&mut self) -> Result<RawPacket, Error> {
         match self.framed_stream_read.next().await {
             Some(res) => res.map_err(Error::ProtocolDecode),
             None => Err(Error::StreamClosed),
         }
     }
 
-    /// Sends a frame to the server stream.
+    /// Sends a packet to the server stream.
     pub async fn send(
         &mut self,
-        frame: Frame,
+        packet: RawPacket,
     ) -> Result<(), Error> {
         self.framed_stream_write
-            .send(frame)
+            .send(packet)
             .await
             .map_err(Error::ProtocolEncode)
     }

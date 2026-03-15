@@ -133,7 +133,7 @@ async fn proxy_loop(
 ) -> Result<(), Error> {
     loop {
         select! {
-            res = client.read_frame() => {
+            res = client.read_packet() => {
                 if let Err(ClientError::StreamClosed) = res {
                     return Ok(());
                 }
@@ -143,7 +143,7 @@ async fn proxy_loop(
 
                 server.send(frame).await?;
             },
-            res = server.read_frame() => {
+            res = server.read_packet() => {
                 if let Err(ServerError::StreamClosed) = res {
                     return Ok(());
                 }

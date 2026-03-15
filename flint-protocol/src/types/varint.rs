@@ -43,6 +43,21 @@ impl VarInt {
     #[must_use]
     #[inline]
     pub const fn value(&self) -> u32 { self.0 }
+
+    /// Returns how many bytes the encoded `VarInt` takes (1-5).
+    ///
+    /// Compute the encoded byte count: `ceil(bit_length / 7)`, where
+    /// `bit_length` is the minimum number of bits needed to represent the
+    /// value. The `| 1` ensures value = 0 is treated as having a bit
+    /// length of 1, producing size = 1.
+    #[must_use]
+    #[inline]
+    pub const fn size(&self) -> u32 {
+        32_u32
+            .saturating_sub((self.0 | 1).leading_zeros())
+            .saturating_add(6)
+            / 7
+    }
 }
 
 impl Decode<'_> for VarInt {
@@ -130,10 +145,10 @@ impl Decode<'_> for VarInt {
     }
 }
 
-impl<const MAX_BITS: usize> Decode<'_> for Bounded<VarInt, MAX_BITS> {
+impl<const MAX_VALUE: usize> Decode<'_> for Bounded<VarInt, MAX_VALUE> {
     fn decode<B: Buf>(buf: &mut B) -> Result<Self, DecodeError> {
         let value = VarInt::decode(buf)?;
-        if value.0 > 1 << MAX_BITS {
+        if value.0 as usize > MAX_VALUE {
             Err(DecodeError::InvalidVarInt)
         } else {
             Ok(Bounded(value))
@@ -157,14 +172,7 @@ impl Encode for VarInt {
             | (((v >> 21) & 0x7F | 0x80) << 24)
             | (((v >> 28) | 0x80) << 32);
 
-        // Compute the encoded byte count: ceil(bit_length / 7), where
-        // bit_length is the minimum number of bits needed to represent the
-        // value. The `| 1` ensures value = 0 is treated as having a bit
-        // length of 1, producing size = 1.
-        let size = 32_u32
-            .saturating_sub((self.0 | 1).leading_zeros())
-            .saturating_add(6)
-            / 7;
+        let size = self.size();
 
         // Clear bit 7 of the last byte: it must not have the continuation bit
         // set since it signals the end of the varint.
@@ -174,7 +182,7 @@ impl Encode for VarInt {
     }
 }
 
-impl<const MAX_BYTES: usize> Encode for Bounded<VarInt, MAX_BYTES> {
+impl<const MAX_VALUE: usize> Encode for Bounded<VarInt, MAX_VALUE> {
     fn encode<B: BufMut>(
         self,
         dst: &mut B,
