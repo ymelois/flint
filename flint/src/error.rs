@@ -23,4 +23,8 @@ pub enum Error {
     /// The remote end closed the connection.
     #[error("Stream closed")]
     StreamClosed,
+
+    /// The backend server has online-mode enabled.
+    #[error("Backend server has online-mode enabled")]
+    BackendOnlineMode,
 }

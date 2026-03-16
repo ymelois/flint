@@ -3,6 +3,7 @@
 //! Provides packet codec, serialization primitives, and packet definitions
 //! for all protocol states (handshake, status, login, configuration, play).
 
+pub mod configuration;
 pub mod handshake;
 pub mod login;
 pub mod status;

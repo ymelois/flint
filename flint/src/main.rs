@@ -155,12 +155,12 @@ async fn run_client_connection(
     };
 
     // Phase 2: Handle login with client
-    let client = handle_client_login(client, registry, transferred).await?;
+    let mut client = handle_client_login(client, registry, transferred).await?;
 
     // Phase 3: Connect to backend
     let mut server = registry.connect_default().await?;
     debug!(server = %server.addr, "Connected to backend");
-    handle_server_login(&mut server, &client, handshake).await?;
+    handle_server_login(&mut server, &mut client, handshake).await?;
 
     // Phase 4: Forward configuration + play
     proxy_loop(client, server).await?;

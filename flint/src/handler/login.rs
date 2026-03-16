@@ -1,5 +1,6 @@
 //! Login handlers for both the client-facing and server-facing sides.
 
+use flint_protocol::configuration::ConfigurationDisconnect;
 use flint_protocol::handshake::{
     Handshake,
     Intent,
@@ -77,7 +78,7 @@ pub async fn handle_client_login(
 /// Performs the login sequence with the backend server on behalf of the client.
 pub async fn handle_server_login(
     server: &mut Connection,
-    client: &ClientSession,
+    client: &mut ClientSession,
     handshake: Packet<Handshake>,
 ) -> Result<(), Error> {
     let server_addr = server.addr;
@@ -107,12 +108,16 @@ pub async fn handle_server_login(
         let raw_packet = server.read_raw().await?;
         match raw_packet.id() {
             0x01 => {
-                // clientbound hello (encryption request)
-                // Backend must be in offline mode
-                todo!(
-                    "disconnect the client with an error message to tell the server must be \
-                     offline-mode"
-                )
+                // Clientbound hello (encryption request) means the backend
+                // has online-mode enabled, which the proxy does not support.
+                warn!(server = %server_addr, "Backend server has online-mode enabled");
+                let reason =
+                    TextComponent::literal("The backend server must have online-mode disabled.");
+                let disconnect = ConfigurationDisconnect {
+                    reason,
+                };
+                client.send(Packet::new(0x02, disconnect)).await?;
+                return Err(Error::BackendOnlineMode);
             }
             0x03 => {
                 // login compression
