@@ -83,6 +83,14 @@ impl<'de> Deserialize<'de> for Config {
             )));
         }
 
+        for (name, server) in &raw.servers {
+            if server.address == raw.proxy.bind {
+                return Err(SerdeDeserializeError::custom(format!(
+                    "server '{name}' address collides with the proxy bind address",
+                )));
+            }
+        }
+
         Ok(Config {
             proxy: raw.proxy,
             servers: raw.servers,
@@ -101,15 +109,20 @@ where
         address: SocketAddr,
     }
 
-    let servers = Vec::<ServerWithName>::deserialize(deserializer)?;
-    let servers = servers
-        .into_iter()
-        .map(|s| {
-            (s.name, Server {
-                address: s.address,
-            })
-        })
-        .collect();
+    let list = Vec::<ServerWithName>::deserialize(deserializer)?;
+    let mut servers = HashMap::with_capacity(list.len());
+
+    for s in list {
+        if servers.contains_key(&s.name) {
+            return Err(SerdeDeserializeError::custom(format!(
+                "duplicate server name '{}'",
+                s.name,
+            )));
+        }
+        servers.insert(s.name, Server {
+            address: s.address,
+        });
+    }
 
     Ok(servers)
 }
