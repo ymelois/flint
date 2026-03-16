@@ -1,7 +1,5 @@
-//! Protocol decoders.
+//! Protocol decoding traits and implementations for primitive types.
 
 mod decode;
-mod error;
 
 pub use decode::Decode;
-pub use error::Error;

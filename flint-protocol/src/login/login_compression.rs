@@ -1,32 +1,43 @@
-use crate::dec::{
-    Decode,
-    Decoder,
-};
-use crate::enc::{
-    Encode,
-    Encoder,
-};
-use crate::error::Error;
+//! Clientbound Login Compression packet.
+//!
+//! Sent by the server during the login phase to enable packet compression.
+//! All subsequent packets (in both directions) use the compressed format.
 
+use bytes::{
+    Buf,
+    BufMut,
+};
+
+use crate::dec::Decode;
+use crate::enc::Encode;
+use crate::error::Error;
+use crate::types::VarInt;
+
+/// Clientbound packet that enables compression on the connection.
+///
+/// Packets whose uncompressed size is below the threshold are sent with
+/// `Data Length = 0` (uncompressed). Packets at or above the threshold
+/// are zlib-compressed.
 #[derive(Debug)]
 pub struct LoginCompression {
-    pub size: i32,
+    /// Minimum packet size in bytes before compression is applied.
+    pub compression_threshold: VarInt,
 }
 
 impl Decode for LoginCompression {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
         Ok(Self {
-            size: decoder.decode_varint()?,
+            compression_threshold: VarInt::decode(src)?,
         })
     }
 }
 
 impl Encode for LoginCompression {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
     ) -> Result<(), Error> {
-        encoder.encode_varint(self.size)?;
+        self.compression_threshold.encode(dst)?;
         Ok(())
     }
 }

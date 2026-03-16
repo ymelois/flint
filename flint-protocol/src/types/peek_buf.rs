@@ -4,18 +4,18 @@ use bytes::Buf;
 
 /// A buffer wrapper that tracks reads without advancing the underlying buffer.
 ///
-/// Call [`PeekBuf::commit`] to advance the inner buffer by the number of bytes
-/// read.
+/// After reading, call `advance` on the inner buffer by
+/// [`consumed`](PeekBuf::consumed) bytes to commit the read.
 pub struct PeekBuf<'buf, B: Buf> {
     /// The underlying buffer.
-    inner: &'buf mut B,
+    inner: &'buf B,
     /// Number of bytes read so far.
     consumed: usize,
 }
 
 impl<'buf, B: Buf> PeekBuf<'buf, B> {
-    /// Create a new `PeekBuf` wrapping the given buffer.
-    pub fn new(inner: &'buf mut B) -> Self {
+    /// Creates a new `PeekBuf` wrapping the given buffer.
+    pub fn new(inner: &'buf B) -> Self {
         Self {
             inner,
             consumed: 0,
@@ -25,9 +25,6 @@ impl<'buf, B: Buf> PeekBuf<'buf, B> {
     /// Returns the number of bytes read from the buffer so far.
     #[must_use]
     pub fn consumed(&self) -> usize { self.consumed }
-
-    /// Advance the inner buffer by the number of bytes read.
-    pub fn commit(self) { self.inner.advance(self.consumed); }
 }
 
 impl<B: Buf> Buf for PeekBuf<'_, B> {

@@ -1,7 +1,5 @@
-//! Protocol encoders.
+//! Protocol encoding traits and implementations for primitive types.
 
 mod encode;
-mod error;
 
 pub use encode::Encode;
-pub use error::Error;

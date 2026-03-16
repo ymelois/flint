@@ -1,15 +1,21 @@
-//! Flint is a proxy for your minecraft server.
+//! Flint is a proxy for your Minecraft server.
 
 mod cli;
 mod client;
 mod config;
+mod connection;
 mod error;
+mod handler;
 mod server;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser as _;
+use flint_protocol::handshake::{
+    Handshake,
+    Intent,
+};
 use tokio::net::TcpListener;
 use tokio::{
     select,
@@ -19,24 +25,23 @@ use tracing::{
     Instrument as _,
     debug,
     error,
+    info,
     info_span,
-    trace,
 };
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::Args;
-use crate::client::{
-    ClientListener as _,
-    ClientSession,
-    Error as ClientError,
-};
+use crate::client::ClientListener as _;
 use crate::config::Config;
+use crate::connection::Connection;
 use crate::error::Error;
-use crate::server::{
-    Error as ServerError,
-    ServerConnection,
-    ServerRegistry,
+use crate::handler::{
+    handle_client_login,
+    handle_server_login,
+    handle_status,
+    proxy_loop,
 };
+use crate::server::ServerRegistry;
 
 /// The name of the crate.
 const CARGO_CRATE_NAME: &str = env!("CARGO_CRATE_NAME");
@@ -47,10 +52,10 @@ async fn main() -> ExitCode {
 
     select! {
         Err(err) = run() => {
-            error!(error = %err);
+            error!(%err, "Fatal error");
             return ExitCode::FAILURE;
         },
-        _ = signal::ctrl_c() => debug!("Received SIGINT, shutting down"),
+        _ = signal::ctrl_c() => info!("Received SIGINT, shutting down"),
     }
 
     ExitCode::SUCCESS
@@ -83,6 +88,7 @@ async fn run() -> Result<(), Error> {
     let config = Config::read(args.config_path).await?;
 
     let listener = TcpListener::bind(config.proxy.bind).await?;
+    info!(bind = %config.proxy.bind, "Listening");
 
     let registry = ServerRegistry::new(config);
     let registry = Arc::new(registry);
@@ -93,66 +99,62 @@ async fn run() -> Result<(), Error> {
         let client = match listener.accept_client().await {
             Ok(res) => res,
             Err(err) => {
-                error!("could not get client: {err}");
+                error!(%err, "Failed to accept client");
                 continue;
             }
         };
 
-        let connection_span = info_span!("connect", %client.addr);
+        let connection_span = info_span!("connection", addr = %client.addr);
 
         tokio::spawn(
             async move {
+                debug!("Accepted connection");
+
                 if let Err(err) = run_client_connection(&registry, client).await {
-                    error!(error = %err);
+                    error!(%err);
                 }
+
+                debug!("Connection closed");
             }
             .instrument(connection_span),
         );
     }
 }
 
-/// Connects the client to the server.
+/// Handles a single client connection through all protocol phases.
 async fn run_client_connection(
     registry: &ServerRegistry,
-    client: ClientSession,
+    mut client: Connection,
 ) -> Result<(), Error> {
-    trace!("Accepted client connection");
+    // Phase 1: Read handshake
+    let handshake = client.read::<Handshake>().await?;
+    debug!(
+        intent = ?handshake.intention,
+        protocol = ?handshake.protocol_version,
+        "Received handshake",
+    );
 
-    let server = registry.connect_default().await?;
-
-    proxy_loop(client, server).await?;
-
-    trace!("Closed connection for client");
-    Ok(())
-}
-
-/// Runs the proxy packet handling.
-async fn proxy_loop(
-    mut client: ClientSession,
-    mut server: ServerConnection,
-) -> Result<(), Error> {
-    loop {
-        select! {
-            res = client.read_packet() => {
-                if let Err(ClientError::StreamClosed) = res {
-                    return Ok(());
-                }
-
-                let frame = res?;
-                trace!(?frame);
-
-                server.send(frame).await?;
-            },
-            res = server.read_packet() => {
-                if let Err(ServerError::StreamClosed) = res {
-                    return Ok(());
-                }
-
-                let frame = res?;
-                trace!(?frame);
-
-                client.send(frame).await?;
-            },
+    match handshake.intention {
+        Intent::Status => {
+            handle_status(client).await?;
+            return Ok(());
+        }
+        Intent::Login => {}
+        Intent::Transfer => {
+            todo!("send login_disconnect")
         }
     }
+
+    // Phase 2: Handle login with client
+    let client = handle_client_login(client).await?;
+
+    // Phase 3: Connect to backend
+    let mut server = registry.connect_default().await?;
+    debug!(server = %server.addr, "Connected to backend");
+    handle_server_login(&mut server, &client, handshake).await?;
+
+    // Phase 4: Forward configuration + play
+    proxy_loop(client, server).await?;
+
+    Ok(())
 }

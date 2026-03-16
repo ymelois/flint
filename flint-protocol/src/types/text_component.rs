@@ -1,43 +1,50 @@
+//! Text component type used for rich chat messages and server descriptions.
+
 use std::fmt;
 
+use bytes::{
+    Buf,
+    Bytes,
+};
 use serde::{
     Deserialize,
     Serialize,
     de,
 };
 
-use crate::dec::{
-    Decode,
-    Decoder,
-};
-use crate::enc::{
-    Encode,
-    Encoder,
-};
+use crate::dec::Decode;
+use crate::enc::Encode;
 use crate::error::Error;
 
+/// A Minecraft JSON text component supporting recursive styling.
+///
+/// Can be deserialized from a plain string, an array, or a JSON object.
 #[derive(Debug, Serialize)]
 pub struct TextComponent {
+    /// The raw text content of this component.
     pub text: String,
+    /// Optional colour name or hex string (e.g. `"#d34516"`).
     pub color: Option<String>,
+    /// Optional child components inheriting this component's style.
     pub extra: Option<Vec<TextComponent>>,
 }
 
 impl Decode for TextComponent {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
-        let raw = decoder.decode_string()?;
-        let value = serde_json::from_str(&raw)?;
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
+        let bytes = Bytes::decode(src)?;
+        let value = serde_json::from_slice(bytes.chunk())?;
         Ok(value)
     }
 }
 
 impl Encode for TextComponent {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
+    fn encode<B: bytes::BufMut>(
+        self,
+        dst: &mut B,
     ) -> Result<(), Error> {
-        let raw = serde_json::to_string(&self)?;
-        encoder.encode_str(&raw)?;
+        let bytes = serde_json::to_vec(&self)?;
+        let bytes = Bytes::from(bytes);
+        bytes.encode(dst)?;
         Ok(())
     }
 }
@@ -51,6 +58,7 @@ impl<'de> Deserialize<'de> for TextComponent {
     }
 }
 
+#[doc(hidden)]
 struct TextComponentVisitor;
 
 impl<'de> de::Visitor<'de> for TextComponentVisitor {

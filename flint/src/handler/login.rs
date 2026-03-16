@@ -1,0 +1,133 @@
+//! Login handlers for both the client-facing and server-facing sides.
+
+use flint_protocol::handshake::{
+    Handshake,
+    Intent,
+};
+use flint_protocol::login::{
+    LoginCompression,
+    LoginFinished,
+    ServerboundHello,
+};
+use flint_protocol::types::{
+    Bounded,
+    GameProfile,
+    Packet,
+    VarInt,
+};
+use tracing::{
+    debug,
+    warn,
+};
+
+use crate::client::ClientSession;
+use crate::connection::Connection;
+use crate::error::Error;
+
+/// Performs the proxy-side login sequence: reads the hello, enables
+/// compression, and sends login finished.
+pub async fn handle_client_login(mut client: Connection) -> Result<ClientSession, Error> {
+    // 1. Client sends serverbound hello
+    let hello = client.read::<ServerboundHello>().await?.into_inner();
+    debug!(name = %hello.name, uuid = %hello.profile_id, "Client login hello");
+
+    // TODO: implement optional packet encryption
+
+    // 2. Send login compression (threshold = 256, matching vanilla default)
+    let compression_threshold = VarInt::from(256_u32);
+    let login_compression = LoginCompression {
+        compression_threshold,
+    };
+    client.send(Packet::new(0x03, login_compression)).await?;
+
+    // Enable compression on the client connection after sending the packet.
+    // All subsequent packets (both directions) use the compressed format.
+    client.set_compression_threshold(compression_threshold);
+    debug!(
+        threshold = compression_threshold.value(),
+        "Enabled client compression"
+    );
+
+    // 3. Proxy sends login finished
+    let game_profile = GameProfile {
+        id: hello.profile_id,
+        name: hello.name,
+        properties: vec![],
+    };
+    let login_finished = LoginFinished {
+        game_profile: game_profile.clone(),
+    };
+    client.send(Packet::new(0x02, login_finished)).await?;
+
+    // 4. Client sends login acknowledge
+    _ = client.read_raw().await?;
+    debug!("Client login complete");
+
+    let session = ClientSession::new(client, game_profile);
+    Ok(session)
+}
+
+/// Performs the login sequence with the backend server on behalf of the client.
+pub async fn handle_server_login(
+    server: &mut Connection,
+    client: &ClientSession,
+    handshake: Packet<Handshake>,
+) -> Result<(), Error> {
+    let server_addr = server.addr;
+    let server_ip = server_addr.ip();
+    let server_port = server_addr.port();
+
+    // 1. Send handshake with login intent
+    let handshake = Handshake {
+        protocol_version: handshake.protocol_version,
+        hostname: Bounded(server_ip.to_string()),
+        port: server_port,
+        intention: Intent::Login,
+    };
+    server.send(Packet::new(0x00, handshake)).await?;
+
+    // 2. Send serverbound hello with the authenticated player info
+    let hello = ServerboundHello {
+        name: client.game_profile.name.clone(),
+        profile_id: client.game_profile.id,
+    };
+    server.send(Packet::new(0x00, hello)).await?;
+
+    // TODO: handle profile forwarding (Bungeecord/Velocity)
+
+    // 3. Read server responses until login finished
+    loop {
+        let raw_packet = server.read_raw().await?;
+        match raw_packet.id() {
+            0x01 => {
+                // clientbound hello (encryption request)
+                // Backend must be in offline mode
+                todo!(
+                    "disconnect the client with an error message to tell the server must be \
+                     offline-mode"
+                )
+            }
+            0x03 => {
+                // login compression
+                let compression = Packet::<LoginCompression>::from_raw(raw_packet)?;
+                let threshold = compression.compression_threshold;
+                server.set_compression_threshold(threshold);
+                debug!(threshold = threshold.value(), "Enabled server compression");
+            }
+            0x02 => {
+                // login finished
+                debug!("Server login complete");
+                break;
+            }
+            id => {
+                warn!(packet_id = id, "Unexpected packet during server login");
+                todo!("handle or forward missing packet: {raw_packet:?}")
+            }
+        }
+    }
+
+    // 4. Send login acknowledge
+    server.send(Packet::new(0x03, ())).await?;
+
+    Ok(())
+}

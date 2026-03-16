@@ -1,77 +1,108 @@
-use crate::dec::{
-    Decode,
-    Decoder,
-};
-use crate::enc::{
-    Encode,
-    Encoder,
-};
-use crate::error::Error;
+//! Handshake state packets.
+//!
+//! The handshake is the first packet sent by the client. It declares the
+//! protocol version, target server, and the intended next state (status,
+//! login, or transfer).
 
+use bytes::{
+    Buf,
+    BufMut,
+};
+
+use crate::dec::Decode;
+use crate::enc::Encode;
+use crate::error::Error;
+use crate::types::{
+    Bounded,
+    PeekBuf,
+    VarInt,
+};
+
+/// Serverbound handshake packet.
+///
+/// Always the first packet sent by the client on a new connection.
 #[derive(Debug)]
 pub struct Handshake {
-    pub protocol_version: i32,
-    pub server_address: String,
-    pub server_port: u16,
-    pub intent: Intent,
+    /// Protocol version number used by the client.
+    pub protocol_version: VarInt,
+    /// Hostname the client connected to, limited to 255 bytes.
+    pub hostname: Bounded<String, 255>,
+    /// Port the client connected to.
+    pub port: u16,
+    /// Desired next protocol state.
+    pub intention: Intent,
 }
 
-packet_io::impl_packet_id!(Handshake, 0x00);
-
 impl Decode for Handshake {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
+        let mut peek = PeekBuf::new(src);
+
+        let protocol_version = VarInt::decode(&mut peek)?;
+        let hostname = Bounded::<String, 255>::decode(&mut peek)?;
+        let port = u16::decode(&mut peek)?;
+        let intention = Intent::decode(&mut peek)?;
+
+        src.advance(peek.consumed());
+
         Ok(Self {
-            protocol_version: decoder.decode_varint()?,
-            server_address: decoder.decode_string()?,
-            server_port: decoder.decode_u16()?,
-            intent: Intent::decode(decoder)?,
+            protocol_version,
+            hostname,
+            port,
+            intention,
         })
     }
 }
 
 impl Encode for Handshake {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
     ) -> Result<(), Error> {
-        encoder.encode_varint(self.protocol_version)?;
-        encoder.encode_str(&self.server_address)?;
-        encoder.encode_u16(self.server_port)?;
-        self.intent.encode(encoder)?;
+        self.protocol_version.encode(dst)?;
+        self.hostname.encode(dst)?;
+        self.port.encode(dst)?;
+        self.intention.encode(dst)?;
         Ok(())
     }
 }
 
-#[derive(Debug)]
+/// The client's intended next state after the handshake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
+    /// Query server status and player count.
     Status,
+    /// Begin the login sequence.
     Login,
+    /// Transfer from another server (requires server-side opt-in).
     Transfer,
 }
 
 impl Decode for Intent {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
-        let raw_intent = decoder.decode_varint()?;
-
-        match raw_intent {
-            1 => Ok(Intent::Status),
-            2 => Ok(Intent::Login),
-            3 => Ok(Intent::Transfer),
-            _ => Err(Error::custom(format!("Invalid intent: {raw_intent}"))),
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
+        let varint = VarInt::decode(src)?;
+        match varint.0 {
+            1 => Ok(Self::Status),
+            2 => Ok(Self::Login),
+            3 => Ok(Self::Transfer),
+            _ => Err(Error::UnexpectedValue {
+                reason: format!("Unexpected intention value: {varint:?}"),
+            }),
         }
     }
 }
 
 impl Encode for Intent {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
     ) -> Result<(), Error> {
-        encoder.encode_varint(match self {
-            Intent::Status => 1,
-            Intent::Login => 2,
-            Intent::Transfer => 3,
-        })?;
+        let value = match self {
+            Self::Status => 1,
+            Self::Login => 2,
+            Self::Transfer => 3,
+        };
+        let varint = VarInt(value);
+        varint.encode(dst)?;
         Ok(())
     }
 }

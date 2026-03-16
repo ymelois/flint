@@ -1,19 +1,12 @@
-mod compression_handler;
-mod encryption_handler;
-mod legacy_handler;
-mod passthrough;
-mod stage_handler;
-mod status_handler;
+//! Connection handlers for each protocol phase.
 
-pub use self::compression_handler::compression_handler;
-pub use self::encryption_handler::encryption_handler;
-pub use self::legacy_handler::legacy_handler;
-pub use self::passthrough::passthrough;
-pub use self::stage_handler::stage_handler;
-pub use self::status_handler::status_handler;
+mod login;
+mod proxy;
+mod status;
 
-pub enum Status {
-    Pass,
-    Continue,
-    Break,
-}
+pub use login::{
+    handle_client_login,
+    handle_server_login,
+};
+pub use proxy::proxy_loop;
+pub use status::handle_status;

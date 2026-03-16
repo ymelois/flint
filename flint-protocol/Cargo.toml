@@ -9,9 +9,13 @@ publish = false
 
 [dependencies]
 bytes.workspace = true
+flate2.workspace = true
 paste.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 thiserror.workspace = true
 tokio-util = { workspace = true, features = ["full"] }
+uuid = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true

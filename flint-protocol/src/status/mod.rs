@@ -1,17 +1,14 @@
-mod ping_request;
-mod pong_response;
-mod status_request;
-pub mod status_response;
+//! Status state packets.
+//!
+//! Used for server list ping: the client requests server information
+//! and latency without logging in.
 
-pub use ping_request::PingRequest;
-pub use pong_response::PongResponse;
-pub use status_request::StatusRequest;
-pub use status_response::StatusResponse;
+mod status_response;
 
-// Clientbound
-packet_io::impl_packet_id!(StatusResponse, 0x00);
-packet_io::impl_packet_id!(PongResponse, 0x01);
-
-// Serverbound
-packet_io::impl_packet_id!(StatusRequest, 0x00);
-packet_io::impl_packet_id!(PingRequest, 0x01);
+pub use status_response::{
+    Player,
+    Players,
+    Response,
+    StatusResponse,
+    Version,
+};

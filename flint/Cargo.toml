@@ -3,7 +3,7 @@ name = "flint"
 version = "0.1.0"
 authors.workspace = true
 edition.workspace = true
-description = "Proxy for your minecraft server"
+description = "Proxy for your Minecraft server"
 repository.workspace = true
 license = "MPL-2.0"
 publish = false
@@ -13,7 +13,7 @@ flint-protocol.workspace = true
 
 clap = { workspace = true, features = ["derive", "env"] }
 futures.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-stream = { workspace = true, features = ["full"] }
@@ -21,6 +21,7 @@ tokio-util = { workspace = true, features = ["full"] }
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

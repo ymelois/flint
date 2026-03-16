@@ -1,27 +1,26 @@
-//! Error module.
+//! Proxy-level error types.
 
 use std::io::Error as IoError;
 
-use crate::client::Error as ClientError;
-use crate::config::Error as ConfigError;
-use crate::server::Error as ServerError;
+use flint_protocol::error::Error as ProtocolError;
+use toml::de::Error as TomlError;
 
-/// Error which can occur at the proxy level.
+/// Errors that can occur at the proxy level.
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     /// I/O error.
     #[error("I/O error: {0}")]
     Io(#[from] IoError),
 
-    /// Configuration error.
+    /// Configuration file parsing error.
     #[error("Configuration error: {0}")]
-    Config(#[from] ConfigError),
+    Config(#[from] TomlError),
 
-    /// Client error.
-    #[error("Client error: {0}")]
-    Client(#[from] ClientError),
+    /// Protocol error during encoding or decoding.
+    #[error("Protocol error: {0}")]
+    Protocol(#[from] ProtocolError),
 
-    /// Server error.
-    #[error("Server error: {0}")]
-    Server(#[from] ServerError),
+    /// The remote end closed the connection.
+    #[error("Stream closed")]
+    StreamClosed,
 }

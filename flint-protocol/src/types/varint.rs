@@ -22,24 +22,17 @@ use bytes::{
     BufMut,
 };
 
-use crate::dec::{
-    Decode,
-    Error as DecodeError,
-};
+use crate::dec::Decode;
 use crate::enc::Encode;
+use crate::error::Error;
 use crate::types::Bounded;
 
 /// A variable-length encoded `u32`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct VarInt(pub(crate) u32);
 
 impl VarInt {
-    /// Creates a `VarInt` from a `u32`.
-    #[must_use]
-    #[inline]
-    pub const fn new(value: u32) -> Self { Self(value) }
-
-    /// Returns the decoded integer value.
+    /// Returns the underlying `u32` value.
     #[must_use]
     #[inline]
     pub const fn value(&self) -> u32 { self.0 }
@@ -60,10 +53,157 @@ impl VarInt {
     }
 }
 
-impl Decode<'_> for VarInt {
-    fn decode<B: Buf>(src: &mut B) -> Result<Self, DecodeError> {
+impl From<u32> for VarInt {
+    fn from(value: u32) -> Self { Self(value) }
+}
+
+impl From<i32> for VarInt {
+    fn from(value: i32) -> Self { Self(value.cast_unsigned()) }
+}
+
+#[doc(hidden)]
+macro_rules! impl_bounded_partial_eq {
+    ($type:ty => $convert:expr) => {
+        impl<const MAX: usize> core::cmp::PartialEq<$type> for Bounded<VarInt, MAX> {
+            fn eq(
+                &self,
+                other: &$type,
+            ) -> bool {
+                ($convert)(&self.0).eq(other)
+            }
+        }
+
+        impl<const MAX: usize> core::cmp::PartialEq<Bounded<VarInt, MAX>> for $type {
+            fn eq(
+                &self,
+                other: &Bounded<VarInt, MAX>,
+            ) -> bool {
+                other.eq(self)
+            }
+        }
+    };
+    ($($type:ty => $convert:expr),+ $(,)?) => {
+        $(impl_bounded_partial_eq!($type => $convert);)+
+    };
+}
+
+#[doc(hidden)]
+macro_rules! impl_bounded_partial_ord {
+    ($type:ty => $convert:expr) => {
+        impl<const MAX: usize> core::cmp::PartialOrd<$type> for Bounded<VarInt, MAX> {
+            fn partial_cmp(
+                &self,
+                other: &$type,
+            ) -> Option<core::cmp::Ordering> {
+                ($convert)(&self.0).partial_cmp(other)
+            }
+        }
+
+        impl<const MAX: usize> core::cmp::PartialOrd<Bounded<VarInt, MAX>> for $type {
+            fn partial_cmp(
+                &self,
+                other: &Bounded<VarInt, MAX>,
+            ) -> Option<core::cmp::Ordering> {
+                other.partial_cmp(self).map(core::cmp::Ordering::reverse)
+            }
+        }
+    };
+    ($($type:ty => $convert:expr),+ $(,)?) => {
+        $(impl_bounded_partial_ord!($type => $convert);)+
+    };
+}
+
+#[doc(hidden)]
+macro_rules! impl_partial_eq {
+    ($type:ty => $convert:expr) => {
+        impl core::cmp::PartialEq<$type> for VarInt {
+            fn eq(
+                &self,
+                other: &$type,
+            ) -> bool {
+                ($convert)(self).eq(other)
+            }
+        }
+
+        impl core::cmp::PartialEq<VarInt> for $type {
+            fn eq(
+                &self,
+                other: &VarInt,
+            ) -> bool {
+                other.eq(self)
+            }
+        }
+
+        impl_bounded_partial_eq!($type => $convert);
+    };
+    ($($type:ty => $convert:expr),+ $(,)?) => {
+        $(impl_partial_eq!($type => $convert);)+
+    };
+}
+
+#[doc(hidden)]
+macro_rules! impl_partial_ord {
+    ($type:ty => $convert:expr) => {
+        impl core::cmp::PartialOrd<$type> for VarInt {
+            fn partial_cmp(
+                &self,
+                other: &$type,
+            ) -> Option<core::cmp::Ordering> {
+                ($convert)(self).partial_cmp(other)
+            }
+        }
+
+        impl core::cmp::PartialOrd<VarInt> for $type {
+            fn partial_cmp(
+                &self,
+                other: &VarInt,
+            ) -> Option<core::cmp::Ordering> {
+                other.partial_cmp(self).map(core::cmp::Ordering::reverse)
+            }
+        }
+
+        impl_bounded_partial_ord!($type => $convert);
+    };
+    ($($type:ty => $convert:expr),+ $(,)?) => {
+        $(impl_partial_ord!($type => $convert);)+
+    };
+}
+
+impl_partial_eq!(
+    u32 => |x: &VarInt| x.0,
+    i32 => |x: &VarInt| x.0.cast_signed(),
+    usize => |x: &VarInt| x.0 as usize,
+    isize => |x: &VarInt| x.0.cast_signed() as isize,
+);
+impl_partial_ord!(
+    u32 => |x: &VarInt| x.0,
+    i32 => |x: &VarInt| x.0.cast_signed(),
+    usize => |x: &VarInt| x.0 as usize,
+    isize => |x: &VarInt| x.0.cast_signed() as isize,
+);
+
+impl<const MAX_VALUE: usize> core::cmp::PartialEq<Bounded<VarInt, MAX_VALUE>> for VarInt {
+    fn eq(
+        &self,
+        other: &Bounded<VarInt, MAX_VALUE>,
+    ) -> bool {
+        self.eq(&other.0)
+    }
+}
+
+impl<const MAX_VALUE: usize> core::cmp::PartialOrd<Bounded<VarInt, MAX_VALUE>> for VarInt {
+    fn partial_cmp(
+        &self,
+        other: &Bounded<VarInt, MAX_VALUE>,
+    ) -> Option<core::cmp::Ordering> {
+        self.partial_cmp(&other.0)
+    }
+}
+
+impl Decode for VarInt {
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
         if !src.has_remaining() {
-            return Err(DecodeError::Incomplete {
+            return Err(Error::Incomplete {
                 requested: 1,
                 available: 0,
             });
@@ -94,7 +234,7 @@ impl Decode<'_> for VarInt {
         // bytes (or the overflow contamination above triggered): invalid.
         let terminators = !packed & cont_bits;
         if terminators == 0 {
-            return Err(DecodeError::InvalidVarInt);
+            return Err(Error::InvalidVarInt);
         }
 
         // The first terminator's byte index gives the varint length.
@@ -109,7 +249,7 @@ impl Decode<'_> for VarInt {
             reason = "n is at most 5 so fits in u32"
         )]
         if size > n as u32 {
-            return Err(DecodeError::Incomplete {
+            return Err(Error::Incomplete {
                 requested: size as usize,
                 available: n,
             });
@@ -145,13 +285,17 @@ impl Decode<'_> for VarInt {
     }
 }
 
-impl<const MAX_VALUE: usize> Decode<'_> for Bounded<VarInt, MAX_VALUE> {
-    fn decode<B: Buf>(buf: &mut B) -> Result<Self, DecodeError> {
-        let value = VarInt::decode(buf)?;
-        if value.0 as usize > MAX_VALUE {
-            Err(DecodeError::InvalidVarInt)
+impl<const MAX_VALUE: usize> Decode for Bounded<VarInt, MAX_VALUE> {
+    fn decode<B: Buf>(buf: &mut B) -> Result<Self, Error> {
+        let varint = VarInt::decode(buf)?;
+        let value = varint.0 as usize;
+        if value > MAX_VALUE {
+            Err(Error::BoundingExceeded {
+                max: MAX_VALUE,
+                value,
+            })
         } else {
-            Ok(Bounded(value))
+            Ok(Bounded(varint))
         }
     }
 }
@@ -160,7 +304,7 @@ impl Encode for VarInt {
     fn encode<B: BufMut>(
         self,
         dst: &mut B,
-    ) {
+    ) -> Result<(), Error> {
         let v = u64::from(self.0);
 
         // Pack all 5 bytes with continuation bits pre-set everywhere.
@@ -179,15 +323,31 @@ impl Encode for VarInt {
         packed &= !(0x80_u64 << size.saturating_sub(1).saturating_mul(8));
 
         dst.put_slice(&packed.to_le_bytes()[..size as usize]);
+        Ok(())
     }
 }
 
 impl<const MAX_VALUE: usize> Encode for Bounded<VarInt, MAX_VALUE> {
+    /// Encodes a `VarInt` after checking it does not exceed `MAX_VALUE`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::BoundingExceeded`] if the inner value exceeds
+    /// `MAX_VALUE`.
     fn encode<B: BufMut>(
         self,
         dst: &mut B,
-    ) {
-        self.0.encode(dst);
+    ) -> Result<(), Error> {
+        let value = self.0.0 as usize;
+        if value > MAX_VALUE {
+            return Err(Error::BoundingExceeded {
+                max: MAX_VALUE,
+                value,
+            });
+        }
+
+        self.0.encode(dst)?;
+        Ok(())
     }
 }
 
@@ -203,14 +363,14 @@ mod tests {
 
     fn encode_to_vec(value: u32) -> Vec<u8> {
         let mut buf = BytesMut::new();
-        VarInt::new(value).encode(&mut buf);
+        VarInt(value).encode(&mut buf).expect("encode failed");
         buf.to_vec()
     }
 
     fn round_trip(value: u32) {
         let encoded = encode_to_vec(value);
         let decoded = VarInt::decode(&mut encoded.as_slice()).expect("round-trip decode failed");
-        assert_eq!(decoded.value(), value);
+        assert_eq!(decoded.0, value);
     }
 
     // --- decode ---
@@ -220,7 +380,7 @@ mod tests {
         expected_value: u32,
     ) {
         let v = VarInt::decode(&mut &input[..]).expect("decode failed");
-        assert_eq!(v.value(), expected_value);
+        assert_eq!(v.0, expected_value);
     }
 
     #[test]
@@ -268,21 +428,21 @@ mod tests {
     #[test]
     fn decode_error_empty_slice() {
         let err = VarInt::decode(&mut [].as_slice()).expect_err("should fail");
-        assert!(matches!(err, DecodeError::Incomplete { .. }));
+        assert!(matches!(err, Error::Incomplete { .. }));
     }
 
     #[test]
     fn decode_error_truncated_after_one_continuation_byte() {
         // 0x80 signals more bytes follow but there are none
         let err = VarInt::decode(&mut [0x80].as_slice()).expect_err("should fail");
-        assert!(matches!(err, DecodeError::Incomplete { .. }));
+        assert!(matches!(err, Error::Incomplete { .. }));
     }
 
     #[test]
     fn decode_error_truncated_after_four_continuation_bytes() {
         let err =
             VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80].as_slice()).expect_err("should fail");
-        assert!(matches!(err, DecodeError::Incomplete { .. }));
+        assert!(matches!(err, Error::Incomplete { .. }));
     }
 
     #[test]
@@ -290,7 +450,7 @@ mod tests {
         // No terminating byte in the 5-byte window: value exceeds u32
         let err = VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80, 0x80].as_slice())
             .expect_err("should fail");
-        assert!(matches!(err, DecodeError::InvalidVarInt));
+        assert!(matches!(err, Error::InvalidVarInt));
     }
 
     #[test]
@@ -298,7 +458,7 @@ mod tests {
         // 5th byte = 0x10: bits 4-6 are set, value would exceed u32::MAX
         let err = VarInt::decode(&mut [0x80, 0x80, 0x80, 0x80, 0x10].as_slice())
             .expect_err("should fail");
-        assert!(matches!(err, DecodeError::InvalidVarInt));
+        assert!(matches!(err, Error::InvalidVarInt));
     }
 
     // --- encode ---
@@ -352,7 +512,7 @@ mod tests {
     fn encode_appends_to_existing_buffer() {
         let mut buf = BytesMut::new();
         buf.put_u8(0xAA);
-        VarInt::new(1).encode(&mut buf);
+        VarInt(1).encode(&mut buf).expect("encode failed");
         assert_eq!(buf.to_vec(), &[0xAA, 0x01]);
     }
 

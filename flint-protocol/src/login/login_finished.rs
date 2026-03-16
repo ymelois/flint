@@ -1,74 +1,43 @@
-use serde::Deserialize;
-use uuid::Uuid;
+//! Clientbound Login Finished packet.
+//!
+//! Sent by the server to the client after authentication succeeds,
+//! containing the authenticated player's game profile.
 
-use crate::dec::{
-    Decode,
-    Decoder,
+use bytes::{
+    Buf,
+    BufMut,
 };
-use crate::enc::{
-    Encode,
-    Encoder,
-};
+
+use crate::dec::Decode;
+use crate::enc::Encode;
 use crate::error::Error;
+use crate::types::GameProfile;
 
-#[derive(Debug)]
+/// Clientbound packet signalling that the login phase is complete.
+///
+/// Carries the authenticated [`GameProfile`] (UUID, name, and signed
+/// properties). After the client acknowledges this packet, the connection
+/// transitions to the configuration state.
+#[derive(Debug, Clone)]
 pub struct LoginFinished {
-    pub uuid: Uuid,
-    pub username: String,
-    pub properties: Vec<Property>,
+    /// The authenticated player profile.
+    pub game_profile: GameProfile,
 }
 
 impl Decode for LoginFinished {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
+    fn decode<B: Buf>(src: &mut B) -> Result<Self, Error> {
         Ok(Self {
-            uuid: Uuid::decode(decoder)?,
-            username: decoder.decode_string()?,
-            properties: decoder.decode_vec_with(Property::decode)?,
+            game_profile: GameProfile::decode(src)?,
         })
     }
 }
 
 impl Encode for LoginFinished {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
+    fn encode<B: BufMut>(
+        self,
+        dst: &mut B,
     ) -> Result<(), Error> {
-        self.uuid.encode(encoder)?;
-        encoder.encode_str(&self.username)?;
-        encoder.encode_slice_with(&self.properties, |encoder, property| {
-            property.encode(encoder)
-        })?;
-        Ok(())
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct Property {
-    pub name: String,
-    pub value: String,
-    pub signature: Option<String>,
-}
-
-impl Decode for Property {
-    fn decode<D: Decoder>(decoder: &mut D) -> Result<Self, Error> {
-        Ok(Self {
-            name: decoder.decode_string()?,
-            value: decoder.decode_string()?,
-            signature: decoder.decode_prefixed_option_with(D::decode_string)?,
-        })
-    }
-}
-
-impl Encode for Property {
-    fn encode<E: Encoder>(
-        &self,
-        encoder: &mut E,
-    ) -> Result<(), Error> {
-        encoder.encode_str(&self.name)?;
-        encoder.encode_str(&self.value)?;
-        encoder.encode_prefixed_option_with(&self.signature, |encoder, signature| {
-            encoder.encode_str(signature)
-        })?;
+        self.game_profile.encode(dst)?;
         Ok(())
     }
 }

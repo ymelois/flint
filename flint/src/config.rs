@@ -1,7 +1,6 @@
 //! Configuration for the proxy.
 
 use std::collections::HashMap;
-use std::io::Error as IoError;
 use std::net::SocketAddr;
 use std::path::Path;
 
@@ -11,27 +10,16 @@ use serde::{
     Deserializer,
 };
 use tokio::fs;
-use toml::de::Error as TomlDeserializeError;
 use tracing::debug;
 
-/// Error which can occur on the proxy configuration.
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    /// Configuration file reading error.
-    #[error("Configuration file reading error: {0}")]
-    ReadFile(IoError),
-
-    /// Configuration file parsing error.
-    #[error("Configuration file parsing error: {0}")]
-    ParseFile(TomlDeserializeError),
-}
+use crate::error::Error;
 
 /// Configuration file.
 #[derive(Debug)]
 pub struct Config {
     /// Proxy configuration.
     pub proxy: Proxy,
-    /// Servers configurations.
+    /// Backend server configurations keyed by name.
     pub servers: HashMap<String, Server>,
 }
 
@@ -48,7 +36,7 @@ pub struct Proxy {
 /// Server configuration.
 #[derive(Debug, Deserialize)]
 pub struct Server {
-    /// The address the proxied server is bounded to.
+    /// The address the proxied server is bound to.
     pub address: SocketAddr,
 }
 
@@ -68,7 +56,7 @@ impl<'de> Deserialize<'de> for Config {
 
         if raw.servers.is_empty() {
             return Err(SerdeDeserializeError::custom(
-                "at lease one server should be configured",
+                "at least one server should be configured",
             ));
         }
 
@@ -86,8 +74,7 @@ impl<'de> Deserialize<'de> for Config {
     }
 }
 
-/// Custom deserialize function to map server items to a `HashMap` with the
-/// server name as key.
+/// Deserializes a list of named servers into a `HashMap` keyed by name.
 fn deserialize_servers<'de, D>(deserializer: D) -> Result<HashMap<String, Server>, D::Error>
 where
     D: Deserializer<'de>,
@@ -112,18 +99,22 @@ where
 }
 
 impl Config {
-    /// Read the configuration file.
+    /// Reads and parses the configuration file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read or parsed.
     pub async fn read<P>(path: P) -> Result<Self, Error>
     where
         P: AsRef<Path>,
     {
-        let bytes = fs::read(path).await.map_err(Error::ReadFile)?;
-        let config = toml::from_slice(&bytes).map_err(Error::ParseFile)?;
+        let bytes = fs::read(path).await?;
+        let config = toml::from_slice(&bytes)?;
         debug!(?config);
         Ok(config)
     }
 
-    /// Get the default server.
+    /// Returns the default server entry.
     pub fn default_server(&self) -> &Server {
         let default_server = &self.proxy.default_server;
 
