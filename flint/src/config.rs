@@ -27,6 +27,10 @@ pub struct Config {
 const DEFAULT_COMPRESSION_THRESHOLD: u32 = 256;
 
 /// Proxy configuration.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "these are independent configuration flags, not state"
+)]
 #[derive(Debug, Deserialize)]
 pub struct Proxy {
     /// The address the proxy will bind to.
@@ -37,6 +41,14 @@ pub struct Proxy {
     /// Whether to accept client transfers from other servers.
     #[serde(default)]
     pub accepts_transfers: bool,
+    /// Whether the proxy authenticates players with Mojang's session servers.
+    /// Implies `encryption_enabled`.
+    #[serde(default)]
+    pub online_mode: bool,
+    /// Whether packet encryption is enabled between the client and the proxy.
+    /// Always enabled when `online_mode` is true.
+    #[serde(default)]
+    pub encryption_enabled: bool,
     /// Whether packet compression is enabled.
     #[serde(default = "enabled_by_default")]
     pub compression_enabled: bool,

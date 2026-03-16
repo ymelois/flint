@@ -35,14 +35,23 @@ pub async fn handle_client_login(
     registry: &ServerRegistry,
     transferred: bool,
 ) -> Result<ClientSession, Error> {
+    let config = registry.config();
+
     // 1. Client sends serverbound hello
     let hello = client.read::<ServerboundHello>().await?.into_inner();
     debug!(name = %hello.name, uuid = %hello.profile_id, "Client login hello");
 
-    // TODO: implement optional packet encryption
+    // 2. Packet encryption (always required when online_mode is enabled)
+    if config.proxy.encryption_enabled || config.proxy.online_mode {
+        todo!("implement packet encryption between client and proxy");
+    }
 
-    // 2. Send login compression if enabled
-    let config = registry.config();
+    // 3. Mojang session verification
+    if config.proxy.online_mode {
+        todo!("implement Mojang session verification");
+    }
+
+    // 4. Send login compression if enabled
     if config.proxy.compression_enabled {
         let threshold = VarInt::from(config.proxy.compression_threshold);
         let login_compression = LoginCompression {
@@ -56,7 +65,7 @@ pub async fn handle_client_login(
         debug!(threshold = threshold.value(), "Enabled client compression");
     }
 
-    // 3. Proxy sends login finished
+    // 5. Proxy sends login finished
     let game_profile = GameProfile {
         id: hello.profile_id,
         name: hello.name,
@@ -67,7 +76,7 @@ pub async fn handle_client_login(
     };
     client.send(Packet::new(0x02, login_finished)).await?;
 
-    // 4. Client sends login acknowledge
+    // 6. Client sends login acknowledge
     _ = client.read_raw().await?;
     debug!("Client login complete");
 
