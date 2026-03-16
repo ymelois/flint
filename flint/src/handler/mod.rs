@@ -5,6 +5,7 @@ mod proxy;
 mod status;
 
 pub use login::{
+    disconnect_login,
     handle_client_login,
     handle_server_login,
 };

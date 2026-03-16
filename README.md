@@ -27,6 +27,7 @@ Flint is configured via a TOML file (default: `flint.toml`).
 [proxy]
 bind = "127.0.0.1:25565"
 default_server = "lobby"
+accepts_transfers = false   # optional, defaults to false
 compression_enabled = true  # optional, defaults to true
 compression_threshold = 256 # optional, defaults to 256 (bytes)
 
@@ -43,6 +44,7 @@ address = "127.0.0.1:25567"
 | ----------------------------- | ---------------------------------------------- | ---------- |
 | `proxy.bind`                  | Address the proxy listens on                   | _required_ |
 | `proxy.default_server`        | Server to connect clients to                   | _required_ |
+| `proxy.accepts_transfers`     | Whether to accept client transfers             | `false`    |
 | `proxy.compression_enabled`   | Whether packet compression is enabled          | `true`     |
 | `proxy.compression_threshold` | Minimum packet size (bytes) before compression | `256`      |
 | `servers[].name`              | Server name (must be unique)                   | _required_ |

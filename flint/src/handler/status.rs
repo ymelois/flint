@@ -38,10 +38,10 @@ pub async fn handle_status(mut client: Connection) -> Result<(), Error> {
                 online: 0,
                 sample: None,
             }),
-            description: Some(TextComponent {
-                text: "A Flint proxy 🦀".into(),
-                color: Some("#d34516".to_owned()),
-                extra: None,
+            description: Some({
+                let mut component = TextComponent::literal("A Flint proxy 🦀");
+                component.color = Some("#d34516".to_owned());
+                component
             }),
             favicon: None,
         },

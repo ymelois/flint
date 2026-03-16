@@ -20,6 +20,8 @@ pub struct ClientSession {
     connection: Connection,
     /// Authenticated player profile obtained during login.
     pub game_profile: GameProfile,
+    /// Whether this client connected via a transfer from another server.
+    pub _transferred: bool,
 }
 
 impl ClientSession {
@@ -28,10 +30,12 @@ impl ClientSession {
     pub fn new(
         connection: Connection,
         game_profile: GameProfile,
+        transferred: bool,
     ) -> Self {
         Self {
             connection,
             game_profile,
+            _transferred: transferred,
         }
     }
 }

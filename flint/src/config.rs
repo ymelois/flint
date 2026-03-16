@@ -34,6 +34,9 @@ pub struct Proxy {
     /// The default server the proxy will try to connect to on client
     /// connection.
     pub default_server: String,
+    /// Whether to accept client transfers from other servers.
+    #[serde(default)]
+    pub accepts_transfers: bool,
     /// Whether packet compression is enabled.
     #[serde(default = "enabled_by_default")]
     pub compression_enabled: bool,

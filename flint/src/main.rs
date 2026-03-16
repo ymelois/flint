@@ -16,6 +16,7 @@ use flint_protocol::handshake::{
     Handshake,
     Intent,
 };
+use flint_protocol::types::TextComponent;
 use tokio::net::TcpListener;
 use tokio::{
     select,
@@ -36,6 +37,7 @@ use crate::config::Config;
 use crate::connection::Connection;
 use crate::error::Error;
 use crate::handler::{
+    disconnect_login,
     handle_client_login,
     handle_server_login,
     handle_status,
@@ -134,19 +136,26 @@ async fn run_client_connection(
         "Received handshake",
     );
 
-    match handshake.intention {
+    let transferred = match handshake.intention {
         Intent::Status => {
             handle_status(client).await?;
             return Ok(());
         }
-        Intent::Login => {}
+        Intent::Login => false,
         Intent::Transfer => {
-            todo!("send login_disconnect")
+            if !registry.config().proxy.accepts_transfers {
+                debug!("Rejected transfer (accepts_transfers is disabled)");
+                let reason =
+                    TextComponent::translatable("multiplayer.disconnect.transfers_disabled");
+                disconnect_login(client, reason).await?;
+                return Ok(());
+            }
+            true
         }
-    }
+    };
 
     // Phase 2: Handle login with client
-    let client = handle_client_login(client, registry).await?;
+    let client = handle_client_login(client, registry, transferred).await?;
 
     // Phase 3: Connect to backend
     let mut server = registry.connect_default().await?;

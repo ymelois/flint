@@ -6,6 +6,7 @@ use flint_protocol::handshake::{
 };
 use flint_protocol::login::{
     LoginCompression,
+    LoginDisconnect,
     LoginFinished,
     ServerboundHello,
 };
@@ -13,6 +14,7 @@ use flint_protocol::types::{
     Bounded,
     GameProfile,
     Packet,
+    TextComponent,
     VarInt,
 };
 use tracing::{
@@ -30,6 +32,7 @@ use crate::server::ServerRegistry;
 pub async fn handle_client_login(
     mut client: Connection,
     registry: &ServerRegistry,
+    transferred: bool,
 ) -> Result<ClientSession, Error> {
     // 1. Client sends serverbound hello
     let hello = client.read::<ServerboundHello>().await?.into_inner();
@@ -67,7 +70,7 @@ pub async fn handle_client_login(
     _ = client.read_raw().await?;
     debug!("Client login complete");
 
-    let session = ClientSession::new(client, game_profile);
+    let session = ClientSession::new(client, game_profile, transferred);
     Ok(session)
 }
 
@@ -132,6 +135,24 @@ pub async fn handle_server_login(
 
     // 4. Send login acknowledge
     server.send(Packet::new(0x03, ())).await?;
+
+    Ok(())
+}
+
+/// Disconnects a client during the login phase with a reason.
+///
+/// Reads the client's hello first, then sends the disconnect packet.
+pub async fn disconnect_login(
+    mut client: Connection,
+    reason: TextComponent,
+) -> Result<(), Error> {
+    // Read the client's hello before disconnecting.
+    _ = client.read::<ServerboundHello>().await?;
+
+    let disconnect = LoginDisconnect {
+        reason,
+    };
+    client.send(Packet::new(0x00, disconnect)).await?;
 
     Ok(())
 }
