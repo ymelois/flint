@@ -18,6 +18,9 @@ pub struct ServerRegistry {
 }
 
 impl ServerRegistry {
+    /// Returns the proxy configuration.
+    pub fn config(&self) -> &Config { &self.config }
+
     /// Creates a new registry from the proxy configuration.
     pub fn new(config: Config) -> Self {
         Self {

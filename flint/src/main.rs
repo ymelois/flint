@@ -146,7 +146,7 @@ async fn run_client_connection(
     }
 
     // Phase 2: Handle login with client
-    let client = handle_client_login(client).await?;
+    let client = handle_client_login(client, registry).await?;
 
     // Phase 3: Connect to backend
     let mut server = registry.connect_default().await?;

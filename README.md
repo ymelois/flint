@@ -9,18 +9,44 @@ cargo build --package flint --release
 ## Usage
 
 ```
-Proxy for your minecraft server
+Proxy for your Minecraft server
 
 Usage: flint [OPTIONS]
 
 Options:
-      --proxy-ip <PROXY_IP>        The proxy IP [env: PROXY_IP=] [default: 127.0.0.1]
-      --proxy-port <PROXY_PORT>    The proxy port [env: PROXY_PORT=] [default: 35565]
-      --server-ip <SERVER_IP>      The proxied server IP [env: SERVER_IP=] [default: 127.0.0.1]
-      --server-port <SERVER_PORT>  The proxied server port [env: SERVER_PORT=] [default: 25565]
-  -h, --help                       Print help
-  -V, --version                    Print version
+  -c, --config <CONFIG_PATH>  The config file path [default: flint.toml]
+  -h, --help                  Print help
+  -V, --version               Print version
 ```
+
+## Configuration
+
+Flint is configured via a TOML file (default: `flint.toml`).
+
+```toml
+[proxy]
+bind = "127.0.0.1:25565"
+default_server = "lobby"
+compression_enabled = true  # optional, defaults to true
+compression_threshold = 256 # optional, defaults to 256 (bytes)
+
+[[servers]]
+name = "lobby"
+address = "127.0.0.1:25566"
+
+[[servers]]
+name = "survival"
+address = "127.0.0.1:25567"
+```
+
+| Field                         | Description                                    | Default    |
+| ----------------------------- | ---------------------------------------------- | ---------- |
+| `proxy.bind`                  | Address the proxy listens on                   | _required_ |
+| `proxy.default_server`        | Server to connect clients to                   | _required_ |
+| `proxy.compression_enabled`   | Whether packet compression is enabled          | `true`     |
+| `proxy.compression_threshold` | Minimum packet size (bytes) before compression | `256`      |
+| `servers[].name`              | Server name (must be unique)                   | _required_ |
+| `servers[].address`           | Backend server address                         | _required_ |
 
 ## License
 

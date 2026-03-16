@@ -23,6 +23,9 @@ pub struct Config {
     pub servers: HashMap<String, Server>,
 }
 
+/// The default compression threshold in bytes, matching vanilla servers.
+const DEFAULT_COMPRESSION_THRESHOLD: u32 = 256;
+
 /// Proxy configuration.
 #[derive(Debug, Deserialize)]
 pub struct Proxy {
@@ -31,7 +34,20 @@ pub struct Proxy {
     /// The default server the proxy will try to connect to on client
     /// connection.
     pub default_server: String,
+    /// Whether packet compression is enabled.
+    #[serde(default = "enabled_by_default")]
+    pub compression_enabled: bool,
+    /// The compression threshold in bytes. Packets larger than this value
+    /// will be compressed.
+    #[serde(default = "default_compression_threshold")]
+    pub compression_threshold: u32,
 }
+
+/// Returns `true`.
+fn enabled_by_default() -> bool { true }
+
+/// Returns the default compression threshold.
+fn default_compression_threshold() -> u32 { DEFAULT_COMPRESSION_THRESHOLD }
 
 /// Server configuration.
 #[derive(Debug, Deserialize)]

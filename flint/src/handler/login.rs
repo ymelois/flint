@@ -23,30 +23,34 @@ use tracing::{
 use crate::client::ClientSession;
 use crate::connection::Connection;
 use crate::error::Error;
+use crate::server::ServerRegistry;
 
 /// Performs the proxy-side login sequence: reads the hello, enables
 /// compression, and sends login finished.
-pub async fn handle_client_login(mut client: Connection) -> Result<ClientSession, Error> {
+pub async fn handle_client_login(
+    mut client: Connection,
+    registry: &ServerRegistry,
+) -> Result<ClientSession, Error> {
     // 1. Client sends serverbound hello
     let hello = client.read::<ServerboundHello>().await?.into_inner();
     debug!(name = %hello.name, uuid = %hello.profile_id, "Client login hello");
 
     // TODO: implement optional packet encryption
 
-    // 2. Send login compression (threshold = 256, matching vanilla default)
-    let compression_threshold = VarInt::from(256_u32);
-    let login_compression = LoginCompression {
-        compression_threshold,
-    };
-    client.send(Packet::new(0x03, login_compression)).await?;
+    // 2. Send login compression if enabled
+    let config = registry.config();
+    if config.proxy.compression_enabled {
+        let threshold = VarInt::from(config.proxy.compression_threshold);
+        let login_compression = LoginCompression {
+            compression_threshold: threshold,
+        };
+        client.send(Packet::new(0x03, login_compression)).await?;
 
-    // Enable compression on the client connection after sending the packet.
-    // All subsequent packets (both directions) use the compressed format.
-    client.set_compression_threshold(compression_threshold);
-    debug!(
-        threshold = compression_threshold.value(),
-        "Enabled client compression"
-    );
+        // Enable compression on the client connection after sending the packet.
+        // All subsequent packets (both directions) use the compressed format.
+        client.set_compression_threshold(threshold);
+        debug!(threshold = threshold.value(), "Enabled client compression");
+    }
 
     // 3. Proxy sends login finished
     let game_profile = GameProfile {
